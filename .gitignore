@@ -6,6 +6,7 @@ cmake-build-*/
 /doc/resume/
 /doc/study_notes/
 /spectre_cl/
+/external/
 
 *.o
 *.a

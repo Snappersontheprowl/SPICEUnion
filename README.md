@@ -166,19 +166,30 @@ External-simulation presets are **opt-in**: they require your own licensed
 simulator and private netlist / PDK materials. Proprietary materials are not
 bundled in the public repository or release packages.
 
-本地 Spectre 材料默认位于 `<SPICEUnion>/spectre_cl/`，其中包含 `external/netlist/`
-与 `external/pdk/`。该目录保留独立 Git 仓库，不加入 SPICEUnion 跟踪，也不打入
-sdist 或 wheel。材料在其他位置时，可显式设置
-`-DSPICEUNION_SPECTRE_MATERIALS_DIR=/path/to/materials`。
+本地 Spectre 材料位于 `<SPICEUnion>/external/`，包含 `netlist/`、`pdk/`、
+`profiles/` 与 `tests/`。`spectre_cl/` 保留 Python 执行层的独立仓库。
+这两个本地目录不加入 SPICEUnion 跟踪，也不打入 sdist 或 wheel。
+`SPICEUNION_SPECTRE_MATERIALS_DIR` 默认是 SPICEUnion 根目录，而非 `external/`
+本身；材料放在其他位置时，显式设置为包含 `external/` 的上级目录。
 
 已有构建目录迁移后需显式更新 CMake 缓存，例如：
 
 ```bash
-cmake --preset external -DSPICEUNION_SPECTRE_MATERIALS_DIR="$PWD/spectre_cl"
+cmake --preset external -DSPICEUNION_SPECTRE_MATERIALS_DIR="$PWD"
 ```
 
 安装包模式的真实 Spectre 冒烟使用同名环境变量；自托管 CI 的
 `SPECTRE_MATERIALS_DIR` secret 应指向 runner 实际可访问的材料绝对路径。
+
+Python profile 测试从 SPICEUnion 根目录运行：
+
+```bash
+PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
+python external/netlist/BGR_AMP/sweep_design.py --help
+```
+
+上述入口使用装有 Python 分析依赖的 `design_automation` 环境；扫描产物写入
+`SPICEUnion/local/runtime/`。`spectre_cl` 剩余源码及其 Git 配置保持原样。
 
 ### Python quick check (after building the `python` preset)
 

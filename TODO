@@ -58,17 +58,23 @@ P-c 发布：
 
 ## 监控项
 
-- [ ] 本地材料 `spectre_cl/` 行为基线变化时，同步审视 SPICEUnion 当前事实文档与契约测试。
+- [ ] 本地材料 `external/` 行为基线变化时，同步审视 SPICEUnion 当前事实文档与契约测试。
 - [ ] 对齐现有 Spectre 外部回归与材料基线：AMP/dc 未保存测试要求的 `V0:p`；
       BGR_AMP/dc 将 `rawfmt=psfascii` 放在 include 文件中，当前格式报告与期望不一致。
       2026-11-25 迁移验收 `external-libpsf` 共 132 项，130 通过、上述 2 项失败。
 - [ ] 性能数字未实测前，只能作为目标值，不得写成已完成结果。
 - [ ] 云 CI 偶发失败观察：阶段 1 曾出现一次重跑即恢复的失败，若复现再深挖日志。
 - [ ] 自托管 external CI 再触发前，确认 GitHub Secret `SPECTRE_MATERIALS_DIR`
-      已更新为 `/home/eda/my_lab/projects/SPICEUnion/spectre_cl`；旧材料软链接已失效。
+      已更新为 `/home/eda/my_lab/projects/SPICEUnion`（包含 `external/` 的上级目录）。
 
 ## 归档
 
+- external 提升到 SPICEUnion 根目录（2026-11-25）：材料现位于 `<repo>/external`，
+  材料根配置与六个 CMake 预设缓存均指向 `<repo>`；迁出网表 include、扫描脚本导入和
+  使用说明已更新。保留材料的 Git/源码包排除规则；未修改 spectre_cl 剩余文件或 Git 索引。
+  验证：137 个原受跟踪文件均保留，16 个 PDK 文件内容未变，68 条绝对 include 有效；
+  profile 32/32、真实外部测试选取 13/13、BGR STB 单点扫描与 Python 双仿真器使用路径
+  通过；default 104 项通过、9 项按预期跳过。既有两项外部基线问题仍见监控项。
 - spectre_cl 目录迁移（2026-11-25）：材料默认目录改为 `<repo>/spectre_cl`，
   保留独立仓库并排除父仓库跟踪及 sdist；网表与文档中的旧绝对路径已同步，
   六个本地 CMake 预设缓存已更新。验证：94 条绝对 include 均存在，Python 主线

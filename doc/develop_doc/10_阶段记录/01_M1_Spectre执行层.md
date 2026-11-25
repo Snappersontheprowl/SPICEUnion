@@ -249,7 +249,7 @@ SPICEUNION_ENABLE_EXTERNAL_TESTS=ON
 
 - `SPICEUNION_ENABLE_EXTERNAL_TESTS=ON`；
 - `SPICEUNION_SPECTRE_MATERIALS_DIR` 指向材料目录（默认
-  `<SPICEUnion>/spectre_cl`）；
+  `<SPICEUnion>`）；
 - `spectre` 位于 `PATH`；
 - `<材料目录>/external/pdk/tsmcN65/toplevel.scs` 存在；
 - `<材料目录>/external/netlist/AMP/dc/input.scs` 存在。
