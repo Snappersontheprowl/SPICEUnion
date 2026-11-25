@@ -3,11 +3,18 @@
 [![CI](https://github.com/Snappersontheprowl/SPICEUnion/actions/workflows/ci-eda-free.yml/badge.svg)](https://github.com/Snappersontheprowl/SPICEUnion/actions/workflows/ci-eda-free.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](./LICENSE)
 
-A C++17 **simulator execution and result-reading infrastructure library** for
-EDA-style parameter sweeps and design-space exploration. It submits batches of
-parameterized simulation tasks to real simulators (Spectre / Ngspice), runs
-them concurrently in order-preserving worker pools, and returns structured
-results through one unified model.
+**Execution, result-reading, and generic metric-extraction infrastructure for
+circuit simulation automation.** SPICEUnion maintains a C++17 core library,
+language bindings, and a Python Spectre execution component, with downstream
+integration contracts for parameter sweeps and design-space exploration.
+
+The long-term goal is a consistent workflow across languages: provide a valid
+netlist, declare variable parameters, run simulations, and build metric extraction
+on top. The C++/pybind11 and Python Spectre paths currently have distinct APIs,
+failure semantics, and distribution boundaries; shared ownership does not mean
+they already share one runtime or result model.
+Project responsibilities and non-goals are defined in the
+[project charter](doc/develop_doc/00_项目总览/00_项目章程.md) (Simplified Chinese).
 
 > 中文版见 [下文](#中文版chinese)。Simplified-Chinese readers can jump to the
 > Chinese section below.
@@ -22,6 +29,12 @@ results through one unified model.
   [`doc/usage/README.md`](doc/usage/README.md);
 - install with `pip install spiceunion` or build from source (below).
 
+**I use the Python Spectre execution component** (for example, from `yield_opt`):
+
+- see [`spectre_cl/README.md`](spectre_cl/README.md) for its source-checkout
+  entry points, dependencies, and downstream contract; it is not part of the
+  current `spiceunion` wheel/sdist.
+
 **I want to contribute or develop SPICEUnion**:
 
 - start with [`CONTRIBUTING.md`](CONTRIBUTING.md) (conventions + CI/CD map);
@@ -35,7 +48,8 @@ results through one unified model.
 Circuit design, optimization, and parameter-scan projects usually need
 hundreds or thousands of simulations: change parameters -> run simulator ->
 read results -> repeat. Doing that by hand (shell scripts, ad-hoc parsing) is
-slow and brittle. SPICEUnion packages this loop as an embeddable library:
+slow and brittle. The C++ library and its Python binding package this loop as
+an embeddable execution path:
 
 - submit a batch of parameter states (`ParameterState`) or user cases
   (`SimulationCase`);
@@ -55,6 +69,11 @@ Simulation
   -> SimulationResult
   -> read signals
 ```
+
+The maintained Python Spectre component provides a separate
+`GenericEvaluator.run(states, parse_func)` path, using its own daemon pool and
+result readers. Both paths belong to SPICEUnion; neither currently delegates
+its execution to the other.
 
 Internal execution path:
 
@@ -104,6 +123,15 @@ ParameterState batch
 - optional pybind11 Python bindings (workflow + result helpers + result
   types), module name `spiceunion`;
 - C ABI: draft / deferred.
+
+**Python Spectre component**
+
+- `spectre_cl/src/spectre_interactive/`: `GenericEvaluator`, daemon lifecycle,
+  worker isolation, PSF readers, metric primitives, and profile loading;
+- maintained and versioned with SPICEUnion, preserving existing downstream
+  imports and call contracts;
+- circuit-specific recipes live in private `external/profiles/` or the caller;
+  optimizers, objectives, and yield-analysis algorithms remain downstream.
 
 ## Repository layout
 
@@ -255,8 +283,12 @@ start at `doc/develop_doc/README.md`:
 
 ## Boundaries and known limitations
 
-- not a circuit metric/objective/penalty engine, optimizer, PDK manager, GUI,
-  or full netlist IR;
+- generic metric extraction and mathematical primitives are in scope;
+  circuit-specific recipes belong in profiles or callers, not hard-coded in
+  the generic core;
+- optimizers, objectives, penalties, yield-analysis algorithms, and design
+  decisions are downstream responsibilities; PDK development/distribution,
+  GUI, and a full netlist IR are not project responsibilities;
 - SPICEUnion does **not** install, download, or manage real simulators
   (Spectre / Ngspice). It only detects executables already present on the
   machine (`SPICEUNION_SPECTRE` / `SPICEUNION_NGSPICE` or PATH) and calls them;
@@ -268,6 +300,9 @@ start at `doc/develop_doc/README.md`:
   BINPSF parser are not implemented;
 - Python bindings currently cover workflow + result reading; starting
   simulations from Python is supported through `Simulation`;
+- the separate Python Spectre component retains its callback API and failure
+  semantics; it is not the pybind11 binding and is not bundled in current
+  wheels/sdists. MATLAB bindings and a formal C ABI are not implemented;
 - PyPI releases are available (current `spiceunion` 0.2.0, default wheel without
   libpsf); performance numbers are not yet systematically measured.
 
@@ -312,6 +347,11 @@ upstream libpsf and is released under Apache-2.0.
 - 使用者完整指引：[`doc/usage/README.md`](doc/usage/README.md)；
 - 安装：`pip install spiceunion`，或按下文从源码构建。
 
+**使用 Python Spectre 执行组件**（例如由 `yield_opt` 调用）：
+
+- 从 [`spectre_cl/README.md`](spectre_cl/README.md) 查看源码接入、依赖与下游契约；
+  该组件不包含在当前 `spiceunion` wheel/sdist 中。
+
 **想参与开发 / 贡献**：
 
 - 先读 [`CONTRIBUTING.md`](CONTRIBUTING.md)（协作约定 + CI/CD 地图）；
@@ -320,13 +360,20 @@ upstream libpsf and is released under Apache-2.0.
 
 ## 项目是什么
 
-SPICEUnion 是一个 C++17 的**仿真器执行与结果读取基础设施库**：把一批参数化仿真
-任务交给真实仿真器（Spectre / Ngspice）批量执行，并把结果统一读取成结构化数据，
-供上层算法、优化器或工具链直接使用。它把“改参数 → 跑仿真 → 读结果”的重复劳动
-抽象为可嵌入的库，支持并发执行、按输入顺序返回结果、单任务失败隔离。
+SPICEUnion 是面向电路仿真自动化的**执行、结果读取与通用指标提取基础设施项目**。
+项目维护 C++17 核心库、语言绑定及 Python Spectre 执行组件，为上层应用提供参数化
+仿真、并发执行、工作空间管理、结果读取和通用指标计算能力，并维护下游接入契约。
 
-普通用户主链路：`Simulation` → 声明参数 → 提交 `SimulationCase` batch →
-`SimulationResult` → 读取信号。
+长期目标是让不同语言用户围绕“提供合法网表 → 声明可变参数 → 启动仿真 →
+搭建上层指标提取”的相同逻辑使用项目。并发调度、仿真器协议与结果格式处理属于
+基础设施职责；当前 C++/pybind11 与 Python Spectre 仍是两条独立实现路径，
+尚未统一 API、失败语义或发布方式，也未实现 MATLAB 入口。
+
+C++/binding 用户主链路：`Simulation` → 声明参数 → 提交 `SimulationCase` batch →
+`SimulationResult` → 读取信号或指标。
+Python Spectre 组件入口：`GenericEvaluator.run(states, parse_func)`，使用自身的
+daemon pool 和 reader，不调用 C++ 执行层。
+定位、职责与非目标以[项目章程](doc/develop_doc/00_项目总览/00_项目章程.md)为准。
 
 ## 核心能力
 
@@ -340,6 +387,8 @@ SPICEUnion 是一个 C++17 的**仿真器执行与结果读取基础设施库**�
   PSFASCII 内置解析、BINPSF 走可选 libpsf；AC 数学 helper 与 settling time。
 - **多语言**：C++17 公开 API（`include/su/`）；可选 pybind11 Python 绑定
   （`Simulation` 工作流 + 结果读取）；C ABI 暂缓。
+- **Python Spectre 组件**：`spectre_cl/src/spectre_interactive/` 维护独立的 Python
+  执行器、常驻进程池、PSF reader、指标原语与 profile 加载，保持现有下游契约。
 
 ## 快速开始
 
@@ -359,8 +408,8 @@ ctest --preset default --output-on-failure
 
 预设一览：`default`（无外部 EDA）、`external`（真实外部仿真）、`libpsf`、
 `external-libpsf`（真实网表端到端）、`python`、`python-libpsf-pic`。真实仿真
-预设需要你自己的 simulator 许可与私有网表 / PDK 材料，**仓库不捆绑也不引用任何
-私有材料**。
+预设需要你自己的 simulator 许可与私有网表 / PDK 材料。公开仓库与发布包不捆绑这些
+材料；本地可通过材料目录配置接入根 `external/` 等私有位置。
 
 ## 文档入口
 
@@ -374,7 +423,10 @@ ctest --preset default --output-on-failure
 
 ## 边界与不足
 
-- 不做 metric/objective/penalty、optimizer、PDK 内容管理、GUI、完整 netlist IR；
+- 通用指标提取机制与数学原语属于项目职责；具体电路指标配方位于 profile 或调用方，
+  不硬编码进通用核心；
+- 目标函数、penalty、优化器、良率分析算法及电路设计决策属于下游；不负责 PDK 研发与
+  授权分发、GUI、完整 netlist IR；
 - SPICEUnion **不负责安装/下载/管理真实仿真器**（Spectre / Ngspice）：只探测机器上
   已存在的可执行文件（`SPICEUNION_SPECTRE` / `SPICEUNION_NGSPICE` 或 PATH）并调用；
   缺失时 `spiceunion doctor` 提示用户自行安装；
@@ -382,6 +434,8 @@ ctest --preset default --output-on-failure
   PSFASCII 内置支持、BINPSF 走可选 libpsf；legacy sensitivity 与完整原生
   BINPSF parser 未实现；
 - Python 已支持第一版 workflow binding；真实 simulator smoke 需显式开启；
+- Python Spectre 组件保留自身的回调 API 与失败语义，不是 pybind11 binding，
+  也不在当前 wheel/sdist 中；MATLAB binding 和 C ABI 正式实现尚未落地；
 - PyPI 已发布（当前 `spiceunion` 0.2.0，默认 wheel 不含 libpsf）；性能数字未
   系统实测。
 

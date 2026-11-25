@@ -3,10 +3,14 @@
 本文面向**想直接使用 SPICEUnion 的人**（Python 或 C++ 嵌入用户），不是内部开发
 文档。开发/贡献指引见根 `CONTRIBUTING.md` 与 `doc/develop_doc/`。
 
+本文介绍 C++ 核心及 `spiceunion` Python binding 的用户路径。项目还维护独立实现的
+[Python Spectre 组件](../../spectre_cl/README.md)，供 `yield_opt` 等下游通过源码接入；
+它不包含在当前 wheel/sdist 中，API 与失败语义也不等同于本文的 binding。
+
 ## 0. 一句话
 
-SPICEUnion 帮你把“参数化仿真 + 读结果”写成几行代码：批量提交参数 → 调用真实
-仿真器（Spectre / Ngspice）→ 把结果读成结构化对象。库本身不安装仿真器，只探测
+SPICEUnion 帮你把“参数化仿真 + 读结果 + 通用指标提取”写成几行代码：批量提交参数 →
+调用真实仿真器（Spectre / Ngspice）→ 读取信号或指标。库本身不安装仿真器，只探测
 机器上已有的仿真器并调用。
 
 ## 1. 安装

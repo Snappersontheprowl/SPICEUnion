@@ -3,6 +3,9 @@
 本目录保留既有 `spectre_interactive` 能力，由 **SPICEUnion 统一维护和提交**，
 不是独立 Git 仓库。现有路径、模块名与调用契约不变，下游无需因为 Git 归属变化改写调用。
 
+项目整体定位与非目标以[项目章程](../doc/develop_doc/00_项目总览/00_项目章程.md)为准；
+本文只说明 Python Spectre 组件的职责、使用方式与接入契约，不另立项目定位。
+
 ## 能力与边界
 
 - `GenericEvaluator`：批量提交参数状态，按输入顺序返回解析结果。
@@ -14,6 +17,11 @@
 电路业务指标放在 SPICEUnion 根 `external/profiles/`；算法、优化策略与实验决策
 属于 `yield_opt` 等调用方。本组件并非 `bindings/python/` 的 pybind11 binding，
 本次归并不替换任何实现，也不改变现有 `spiceunion` 发布包。
+
+本组件提供指标提取的通用原语和回调机制，不定义优化目标、penalty 或良率分析算法。
+`run(states, parse_func)` 返回保序的解析结果列表，单项失败可能为 `None`；
+启动与清理错误可抛异常。该契约不同于 C++/binding 的结构化状态和 ResultIR，
+统一维护不表示两条路径已经统一运行时或失败语义。
 
 下游责任边界见 [EXTERNAL_INFRA_CONTRACT.md](EXTERNAL_INFRA_CONTRACT.md)，
 模块 API 与调用示例见 [实现说明](src/spectre_interactive/README.md)。
