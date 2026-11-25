@@ -9,12 +9,14 @@
 
 - `external/`：存放本机外部依赖源码、构建目录或安装产物，例如用于验证的 `henjo/libpsf` 本地构建结果。
 - `runtime/`：存放本机运行 SPICEUnion、Spectre、Ngspice 或相关验证流程时产生的临时输入、输出和工作目录。
+- `archive/`：存放本地迁移备份，不作为源码或日常开发入口。
 
 ## 命名规则
 
-- 本目录下的一级目录应使用稳定职责名，例如 `external/`、`runtime/`。
+- 本目录下的一级目录应使用稳定职责名，例如 `external/`、`runtime/`、`archive/`。
 - 外部依赖相关内容应放在 `external/<dependency_name>/` 下。
 - 运行产物相关内容应放在 `runtime/<scenario_name>/` 下，场景名应能说明来源或用途。
+- 迁移备份放在 `archive/<component>/<YYYYMMDD_HHMMSS>/` 下；保留前应说明来源与恢复边界。
 - 不使用 `tmp`、`new`、`final`、`test2`、`v2` 这类阶段性目录名作为正式入口。
 
 ## 当前约定
@@ -23,3 +25,5 @@
 - 可复用、可审查的小型测试数据应放入 `tests/fixtures/`，不要长期留在 `local/`。
 - 构建 libpsf 等外部依赖时，可以把本机安装结果放在 `local/external/` 下，由 CMake 按项目配置查找。
 - 运行失败排查完成后，可以清理 `runtime/` 下不再需要的临时目录。
+- `archive/spectre_cl/20261125_160409/` 保存原独立仓库的 Git 元数据；
+  该归档不应按运行临时数据清理，迁移说明见归档内 `README.md`。

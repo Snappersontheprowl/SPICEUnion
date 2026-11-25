@@ -1,0 +1,71 @@
+# Spectre Python 执行组件
+
+本目录保留既有 `spectre_interactive` 能力，由 **SPICEUnion 统一维护和提交**，
+不是独立 Git 仓库。现有路径、模块名与调用契约不变，下游无需因为 Git 归属变化改写调用。
+
+## 能力与边界
+
+- `GenericEvaluator`：批量提交参数状态，按输入顺序返回解析结果。
+- `DaemonPool` / `SpectreDaemon`：常驻进程、并发 worker、工作目录隔离与生命周期管理。
+- PSFASCII / libpsf reader：通用结果读取。
+- `metric_primitives` / `task_library`：数学指标原语与结果读取 helper。
+- `profile_runner`：加载共享材料中的电路级 profile。
+
+电路业务指标放在 SPICEUnion 根 `external/profiles/`；算法、优化策略与实验决策
+属于 `yield_opt` 等调用方。本组件并非 `bindings/python/` 的 pybind11 binding，
+本次归并不替换任何实现，也不改变现有 `spiceunion` 发布包。
+
+下游责任边界见 [EXTERNAL_INFRA_CONTRACT.md](EXTERNAL_INFRA_CONTRACT.md)，
+模块 API 与调用示例见 [实现说明](src/spectre_interactive/README.md)。
+
+## 目录与管理
+
+以下路径相对本目录，`../external/` 相对 SPICEUnion 根目录定位：
+
+| 路径 | 职责 | Git 管理 |
+| --- | --- | --- |
+| `src/spectre_interactive/` | 维护中的 Python 实现 | SPICEUnion 跟踪 |
+| `test/` | 主线与下游契约测试 | SPICEUnion 跟踪 |
+| `doc/` | 组件问题与职责说明 | SPICEUnion 跟踪 |
+| `../external/` | 网表、PDK、profile 及材料测试 | 私有，不入库 |
+| `reference/` | 历史探索与第三方参考副本 | 原位保留，不入库 |
+| `local/` | 既有本地产物与历史归档 | 原位保留，不入库 |
+
+保留 `spectre_cl`、`spectre_interactive` 及模块文件的现有名称，因为它们是下游依赖入口。
+新增实现只进入 `src/spectre_interactive/`；通用测试使用 `test/test_<模块或行为>.py`。
+参考资料和运行产物不承载正式实现，也不随源码提交。
+
+根 `TODO` 负责跨组件任务；本目录 `TODO` 仅记录组件未完成事项。
+提交在 SPICEUnion 根目录执行，不在本目录初始化新仓库。
+原独立 Git 历史保存在根 `local/archive/spectre_cl/20261125_160409/`，不随仓库分发。
+
+## 使用与依赖
+
+在 SPICEUnion 根目录使用本机 `design_automation` Python 环境。
+结果计算需要 NumPy；native PSF 读取需要 Python libpsf；真实仿真需要可用的 Spectre、
+合法网表、可访问的 PDK 及正确 include。具体依赖取决于使用的 reader/profile。
+
+```bash
+conda activate design_automation
+PYTHONPATH="$PWD/spectre_cl" python -c 'from src.spectre_interactive.generic_evaluator import GenericEvaluator; print(GenericEvaluator)'
+```
+
+`yield_opt` 当前通过 `<SPICEUnion>/spectre_cl` 加载
+`src.spectre_interactive.*`，通过 `<SPICEUnion>/external/profiles` 加载 profile；
+这些目录和 API 不变，组件不要求调用方访问任何 Git 元数据。
+组件尚不包含在 SPICEUnion wheel/sdist 中，以上入口需要源码检出。
+
+## 验证
+
+以下命令均在 SPICEUnion 根目录执行；Python 主线测试不启动真实 Spectre：
+
+```bash
+PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test
+PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
+python external/netlist/BGR_AMP/sweep_design.py --help
+```
+
+第二、三条需要本机私有材料，纯源码检出不提供 `external/`。
+修改执行器时优先回归 `test_spectre_daemon.py`、`test_workspace_lifecycle.py`、
+`test_yield_opt_contract.py`；真实仿真再核对根 `external/pdk/`。
+共享扫描脚本的结果进入根 `local/runtime/`，既有组件内的本地产物保持原位。

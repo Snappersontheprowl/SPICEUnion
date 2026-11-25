@@ -69,6 +69,13 @@ P-c 发布：
 
 ## 归档
 
+- spectre_cl 统一管理（2026-11-25）：不再保留嵌套 `.git`，29 个 Python 主线源码、
+  测试及维护文件由 SPICEUnion 跟踪；既有 API、模块及下游路径不变。
+  原 Git 元数据完整备份到 `local/archive/spectre_cl/20261125_160409/git`，对象检查通过；
+  原受跟踪的 387 个文件全部保留，私有 external、参考副本及本地产物继续不入库。
+  验证：Python 主线 32/32、profile 32/32、yield_opt 相关测试 28/28，
+  下游执行器/结果工具/四组 profile 导入通过；default 104 通过、9 跳过。
+  未修改 yield_opt；发布包排除策略不变。维护入口见 `spectre_cl/README.md`。
 - external 提升到 SPICEUnion 根目录（2026-11-25）：材料现位于 `<repo>/external`，
   材料根配置与六个 CMake 预设缓存均指向 `<repo>`；迁出网表 include、扫描脚本导入和
   使用说明已更新。保留材料的 Git/源码包排除规则；未修改 spectre_cl 剩余文件或 Git 索引。

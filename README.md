@@ -116,6 +116,7 @@ src/session/     Spectre / Ngspice session backends
 src/parse/       ResultIR helpers and optional libpsf backend
 src/toolchain/   simulator discovery / version probing
 bindings/python/ optional pybind11 bindings
+spectre_cl/      maintained Python Spectre execution component (source checkout only)
 tests/           GoogleTest suites and fixtures
 doc/             end-user guide + internal development docs (Simplified Chinese mostly)
 local/           local run outputs / external build products (not versioned)
@@ -167,8 +168,12 @@ simulator and private netlist / PDK materials. Proprietary materials are not
 bundled in the public repository or release packages.
 
 本地 Spectre 材料位于 `<SPICEUnion>/external/`，包含 `netlist/`、`pdk/`、
-`profiles/` 与 `tests/`。`spectre_cl/` 保留 Python 执行层的独立仓库。
-这两个本地目录不加入 SPICEUnion 跟踪，也不打入 sdist 或 wheel。
+`profiles/` 与 `tests/`，仍作为私有材料排除 Git 跟踪及发布。
+`spectre_cl/` 是由 SPICEUnion 统一维护、提交的 Python Spectre 执行组件，
+不再拥有独立 `.git`。其源码、测试和维护文档由本仓库跟踪；原有模块路径与
+`GenericEvaluator` 等 API 保持不变，供 `yield_opt` 等下游继续直接使用。
+它不是 `spiceunion` 的 pybind11 binding，当前不打入 sdist 或 wheel；
+组件使用方式及依赖见 [spectre_cl/README.md](spectre_cl/README.md)。
 `SPICEUNION_SPECTRE_MATERIALS_DIR` 默认是 SPICEUnion 根目录，而非 `external/`
 本身；材料放在其他位置时，显式设置为包含 `external/` 的上级目录。
 
@@ -189,7 +194,10 @@ python external/netlist/BGR_AMP/sweep_design.py --help
 ```
 
 上述入口使用装有 Python 分析依赖的 `design_automation` 环境；扫描产物写入
-`SPICEUnion/local/runtime/`。`spectre_cl` 剩余源码及其 Git 配置保持原样。
+`SPICEUnion/local/runtime/`。Python 主线测试可在根目录执行
+`PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test`。
+原独立仓库的 Git 历史仅保存在
+忽略跟踪的 `local/archive/` 中；参考副本与组件本地数据继续保留在原位、不入库。
 
 ### Python quick check (after building the `python` preset)
 

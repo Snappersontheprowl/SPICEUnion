@@ -1,0 +1,34 @@
+# Spectre Python 组件协作约定
+
+本目录属于 SPICEUnion，继承父目录 `AGENTS.md`；不是独立仓库。
+
+## 范围
+
+- 维护中的实现仅位于 `src/spectre_interactive/`，主线测试位于 `test/`。
+- 共享网表、PDK、用户层 profile 和材料测试位于父目录 `external/`。
+- 保留现有模块路径与对外契约。下游 `yield_opt` 依赖本目录，不因维护归属调整而改名。
+- `local/old/` 默认只查看其 README；其他历史内容及 `reference/` 默认不修改，
+  除非任务明确要求。
+
+## 环境与测试
+
+- 仓库根为 SPICEUnion 根目录；Python 使用 `design_automation` conda 环境。
+- 以下命令均在 SPICEUnion 根目录执行：
+
+```bash
+PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test
+PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
+```
+
+- 先做 Python 层测试；`spectre`、网表与 PDK 可用后再做真实仿真。
+- 下游契约回归包括 `test/test_yield_opt_contract.py` 与 `test/test_package_native.py`。
+- 私有 PDK 位于 `<SPICEUnion>/external/pdk/`，不在本目录内。
+
+## Git、任务与文档
+
+- 在 SPICEUnion 根目录提交，只包含任务相关文件；不得初始化或恢复嵌套 `.git`。
+- 私有材料、运行产物、第三方参考副本与旧 Git 备份不加入源码提交。
+- 重构前先在 SPICEUnion 根 `TODO` 写步骤；完成后当轮收口，并同步根与组件 README。
+- 本目录 `TODO` 仅记录组件未完成事项，跨组件计划以根 `TODO` 为准。
+- 行为、入口、配置与测试方式变化时，及时同步相关文档。
+- README 使用中文，写法可参考根 `doc/README_GUIDE.md`。

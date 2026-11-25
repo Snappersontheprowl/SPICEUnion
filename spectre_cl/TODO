@@ -1,0 +1,38 @@
+# TODO
+
+本文件是 SPICEUnion 的 Python Spectre 组件待办，跨组件计划以父目录根 `TODO` 为准。
+只保留未完成任务、暂缓池、监控项和归档索引。已完成事项应及时从这里收口，
+不要长期保留完成项历史清单。
+
+## 活跃任务
+
+### 主线实现
+
+- [ ] 继续把新的 Python 实现限制在 `src/spectre_interactive/`。
+- [ ] 避免在测试/文档层再次长出过渡性质目录结构。
+
+### 稳定性
+
+- [ ] 继续定位 Spectre 运行时 `broken pipe` / 子进程稳定性问题。
+- [ ] 把真实仿真问题与 Python 包装层问题分开诊断，避免混在一次修改里。
+
+### 文档
+
+- [ ] 保持组件 `README.md`、`AGENTS.md` 与 SPICEUnion 当前结构一致。
+
+## 建议执行顺序
+
+1. 先修 `src/spectre_interactive/` 主线问题。
+2. 再回归 `test/` 主线测试。
+3. 最后做真实 Spectre 环境验证。
+
+## 暂缓池
+
+- [ ] 更深入的 evaluator / parser 业务逻辑重构。
+- [ ] 组件 `local/` 是否集中到 SPICEUnion 根 `local/`。
+
+## 归档索引
+
+- BGR 调参实验与基线回退记录索引：`../external/netlist/BGR_AMP/doc/tuning/README.md`。
+- 结构整理、目录迁移和 `reference/spectre_try/` 实验孵化区收敛等已完成事项，以 git
+  历史为准，不在根 `TODO` 长期保留完成清单。
