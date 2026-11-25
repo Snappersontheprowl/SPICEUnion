@@ -163,8 +163,22 @@ If the pool repository lives elsewhere, pass
 | `python-libpsf-pic` | Python bindings + libpsf (PIC static link) |
 
 External-simulation presets are **opt-in**: they require your own licensed
-simulator and private netlist / PDK materials. No proprietary materials are
-bundled or referenced by this repository.
+simulator and private netlist / PDK materials. Proprietary materials are not
+bundled in the public repository or release packages.
+
+本地 Spectre 材料默认位于 `<SPICEUnion>/spectre_cl/`，其中包含 `external/netlist/`
+与 `external/pdk/`。该目录保留独立 Git 仓库，不加入 SPICEUnion 跟踪，也不打入
+sdist 或 wheel。材料在其他位置时，可显式设置
+`-DSPICEUNION_SPECTRE_MATERIALS_DIR=/path/to/materials`。
+
+已有构建目录迁移后需显式更新 CMake 缓存，例如：
+
+```bash
+cmake --preset external -DSPICEUNION_SPECTRE_MATERIALS_DIR="$PWD/spectre_cl"
+```
+
+安装包模式的真实 Spectre 冒烟使用同名环境变量；自托管 CI 的
+`SPECTRE_MATERIALS_DIR` secret 应指向 runner 实际可访问的材料绝对路径。
 
 ### Python quick check (after building the `python` preset)
 

@@ -249,10 +249,10 @@ SPICEUNION_ENABLE_EXTERNAL_TESTS=ON
 
 - `SPICEUNION_ENABLE_EXTERNAL_TESTS=ON`；
 - `SPICEUNION_SPECTRE_MATERIALS_DIR` 指向材料目录（默认
-  `~/my_lab/projects/spectre_materials`）；
+  `<SPICEUnion>/spectre_cl`）；
 - `spectre` 位于 `PATH`；
-- `<spectre_materials>/external/pdk/tsmcN65/toplevel.scs` 存在；
-- `<spectre_materials>/external/netlist/AMP/dc/input.scs` 存在。
+- `<材料目录>/external/pdk/tsmcN65/toplevel.scs` 存在；
+- `<材料目录>/external/netlist/AMP/dc/input.scs` 存在。
 
 注意：基线网表内部以绝对路径 include PDK，跨机器需要等价材料布局；本机
 `/dev/shm/pdk_cache` 缓存已废弃，不再作为检查条件。

@@ -14,7 +14,9 @@
 
 真实 Spectre 材料通过中性变量提供：
 
-    SPICEUNION_SPECTRE_MATERIALS_DIR=<含 external/netlist 与 external/pdk 的目录>
+    SPICEUNION_SPECTRE_MATERIALS_DIR=<SPICEUnion>/spectre_cl
+
+该目录需含 external/netlist 与 external/pdk；安装包模式仍需显式设置此环境变量。
 """
 
 import os

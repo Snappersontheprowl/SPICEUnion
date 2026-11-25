@@ -8,7 +8,7 @@
 #
 # 前置配置（仓库 Secrets and variables → Actions → Secrets）：
 #   SPECTRE_MATERIALS_DIR：外部 Spectre 材料目录路径
-#     （含 external/netlist 与 external/pdk），如 ~/my_lab/projects/spectre_materials
+#     （含 external/netlist 与 external/pdk），如 /home/eda/my_lab/projects/SPICEUnion/spectre_cl
 #   LIBPSF_INCLUDE_DIR / LIBPSF_LIBRARY：libpsf 安装的 include 与库文件路径
 #   ORDERED_POOL_REPOSITORY：见 ci-eda-free.yml（Variables）
 #

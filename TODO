@@ -58,15 +58,22 @@ P-c 发布：
 
 ## 监控项
 
-- [ ] `spectre_materials` 行为基线变化时，同步审视 SPICEUnion 当前事实文档与契约测试。
+- [ ] 本地材料 `spectre_cl/` 行为基线变化时，同步审视 SPICEUnion 当前事实文档与契约测试。
+- [ ] 对齐现有 Spectre 外部回归与材料基线：AMP/dc 未保存测试要求的 `V0:p`；
+      BGR_AMP/dc 将 `rawfmt=psfascii` 放在 include 文件中，当前格式报告与期望不一致。
+      2026-11-25 迁移验收 `external-libpsf` 共 132 项，130 通过、上述 2 项失败。
 - [ ] 性能数字未实测前，只能作为目标值，不得写成已完成结果。
 - [ ] 云 CI 偶发失败观察：阶段 1 曾出现一次重跑即恢复的失败，若复现再深挖日志。
-- [ ] 自托管 external CI 再触发前，需先在 GitHub Secrets 把旧名称的 external 材料
-      secret 改名为 `SPECTRE_MATERIALS_DIR`（值不变）；改名完成前 external job
-      会配置失败。
+- [ ] 自托管 external CI 再触发前，确认 GitHub Secret `SPECTRE_MATERIALS_DIR`
+      已更新为 `/home/eda/my_lab/projects/SPICEUnion/spectre_cl`；旧材料软链接已失效。
 
 ## 归档
 
+- spectre_cl 目录迁移（2026-11-25）：材料默认目录改为 `<repo>/spectre_cl`，
+  保留独立仓库并排除父仓库跟踪及 sdist；网表与文档中的旧绝对路径已同步，
+  六个本地 CMake 预设缓存已更新。验证：94 条绝对 include 均存在，Python 主线
+  32/32、profile 32/32，BGR STB 单点扫描及 Python Ngspice/Spectre 使用路径通过；
+  default 113 项无失败（9 项外部用例按预期跳过），external-libpsf 两项基线问题见监控项。
 - 安装包模式冒烟与用户路径测试（2026-10-05）：新增 `scripts/pypi_smoke.sh`
   （干净 venv 安装 PyPI 包或 `--from-source`，不设 PYTHONPATH）与
   `bindings/python/tests/test_user_journey.py`（doctor → Simulation → metrics →

@@ -19,7 +19,7 @@
 ## 当前约定
 
 - 基线网表与 PDK 统一来自 `SPICEUNION_SPECTRE_MATERIALS_DIR`（默认
-  `<repo 上一级>/spectre_materials`，可用 `-D` 显式指定）的 `external/netlist` 与
+  `<repo>/spectre_cl`，可用 `-D` 显式指定）的 `external/netlist` 与
   `external/pdk`，路径由 CMake 编译宏注入，不在本目录硬编码机器路径。
 - 材料目录 `external/netlist` 下的网表均为项目所有者实测的合法仿真网表；这些材料
   私有、不随本仓库分发。当前外部测试仅消费 `AMP/dc/input.scs`，其余电路网表可

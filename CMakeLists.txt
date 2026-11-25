@@ -32,7 +32,7 @@ set(SPICEUNION_ORDERED_POOL_GIT_TAG
 )
 
 set(SPICEUNION_SPECTRE_MATERIALS_DIR
-    "${CMAKE_CURRENT_SOURCE_DIR}/../spectre_materials"
+    "${CMAKE_CURRENT_SOURCE_DIR}/spectre_cl"
     CACHE PATH
     "Path to the private materials directory with external/netlist and external/pdk"
 )

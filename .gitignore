@@ -5,6 +5,7 @@ cmake-build-*/
 !/local/README.md
 /doc/resume/
 /doc/study_notes/
+/spectre_cl/
 
 *.o
 *.a
