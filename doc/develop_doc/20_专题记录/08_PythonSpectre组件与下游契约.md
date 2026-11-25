@@ -1,0 +1,119 @@
+# Python Spectre 组件与下游契约
+
+状态：`active`
+最后验证：`2026-11-25`（文档与代码契约核对，不代表本轮重新执行真实仿真）
+适用范围：`spectre_cl/src/spectre_interactive/` 及其下游源码接入
+代码与测试锚点：
+
+- [GenericEvaluator](../../../spectre_cl/src/spectre_interactive/generic_evaluator.py)
+- [DaemonPool](../../../spectre_cl/src/spectre_interactive/daemon_pool.py)
+- [下游调用契约测试](../../../spectre_cl/test/test_yield_opt_contract.py)
+- [工作空间生命周期测试](../../../spectre_cl/test/test_workspace_lifecycle.py)
+
+## 1. 文档边界
+
+本专题合并 Python Spectre 组件的职责笔记与下游接入契约，只展开该组件的依赖方向、
+稳定接入面和生命周期约束。项目定位与非目标以[项目章程](../00_项目总览/00_项目章程.md)
+为准，当前能力以[事实状态](../00_项目总览/01_当前事实状态.md)为准。
+模块说明与 helper API 清单见[实现目录说明](../../../spectre_cl/src/spectre_interactive/README.md)，
+不在本专题重复维护函数列表。未完成事项只进入根 `TODO`。
+
+## 2. 职责与依赖
+
+以下路径均相对 SPICEUnion 根目录：
+
+| 层次 | 位置 | 责任 |
+|---|---|---|
+| 通用执行与读取 | `spectre_cl/src/spectre_interactive/` | Spectre 常驻进程、批量分发、worker 隔离、结果读取与数学原语 |
+| 共享电路材料 | 本地私有 `external/` | 网表、PDK 引用、profile、节点/支路选择、指标字段与单位约定 |
+| 算法适配 | 下游项目的 adapter，例如 `yield_opt` 的 `src/interface/` | 将自身数据结构映射为参数状态，选择网表/profile，检查失败和输出字段 |
+| 决策 | 下游应用 | 优化目标、约束、penalty、良率分析与实验编排 |
+
+通用层不硬编码具体电路的业务指标或优化策略；profile 可复用通用读取与数学原语，
+不另写一套基础 PSF 读取。参考副本、探索实验及本地产物不成为正式实现或依赖入口；
+成熟结论应提炼到实现、profile 或主文档，不保留平行事实来源。
+
+依赖方向：
+
+```text
+generic_evaluator -> daemon_pool -> spectre_daemon
+task_library -> PSF readers / metric_primitives
+profile_runner -> external.profiles.<profile_id>.extract_metrics
+profile / caller parser -> readers / metric_primitives / task_library
+```
+
+执行层和 reader 不反向 import 电路级 profile；reader 不依赖 daemon，数学原语不依赖
+具体文件格式。profile 需要 native PSF 时复用 `libpsf_reader`，不直接 `import libpsf`。
+是否属于通用层，重点判断能否跨电路/调用方复用，而不是是否暂时被
+某个实验使用。
+
+## 3. 接入面分层
+
+### 主契约
+
+- 组件根目录为 `<SPICEUnion>/spectre_cl`，导入路径保持 `src.spectre_interactive.*`。
+- 推荐入口为 `GenericEvaluator` 与 `run(states, parse_func)`。
+- `states` 为参数字典列表，`parse_func(work_dir: str) -> Any` 接收当前 worker 工作目录。
+- 输出列表与输入等长同序；成功项为解析结果，单项仿真或解析失败可能为 `None`。
+- `cleanup()`、可选 `reload_workers()` 及工作空间所有权遵循下一节的生命周期约束。
+- `profile_runner` 按 `external.profiles.<profile_id>.extract_metrics` 加载共享 profile，
+  其选项由 profile 自己声明，通用层不解释业务含义。
+
+### 辅助契约
+
+PSFASCII/libpsf reader、数学原语与 `task_library` helper 可供 parser 复用，但不是
+任务执行主入口。它们不承担业务评分；具体格式支持和 helper 行为见实现目录说明及测试。
+`task_library` 是现有 convenience facade，不在其内部增加电路业务语义。
+
+### 内部实现
+
+子进程启动、`+interactive`/SKILL 握手、stdout 完成标志、线程调度和传输恢复是
+执行组件内部细节，不应成为下游业务依赖。下游如需直接依赖这些细节，应先审视
+是否缺少通用的接入能力。
+
+该组件独立执行 Python 代码，不经过 C++ `Simulation`、`SimulatorPool` 或
+OrderedConcurrentPool；也不输出 C++ ResultIR。其回调结果和失败语义不能套用
+`spiceunion` binding 的结构化状态契约，当前组件不包含在 wheel/sdist 中。
+
+## 4. 执行与工作空间生命周期
+
+构造参数包括 `netlist_path`、`num_workers`、`work_dir_base`、可选
+`workspace_namespace` 和 `keep_workspace=False`；默认值以构造签名为准。
+
+- 每个 evaluator 独占一个 namespace，每个 worker 使用其中的独立目录。
+- namespace 必须是单个目录名；绝对路径、`.`、`..`、嵌套路径、已有目录及符号链接
+  均不被接管。显式命名时应确保目录尚不存在。
+- 同一 worker 仿真成功后执行 `parse_func`，回调完成才归还 worker。
+  目录会被后续仿真复用，不是每 job 永久保留的产物目录。
+- 构造阶段启动失败会清理已启动进程；单项仿真/解析失败不污染同批其他结果。
+  调用方必须处理 `None`，不能将其当成有效的零值或完整指标。
+- 调用方使用 `try/finally` 执行 `cleanup()`；清理停止并等待全部进程后，默认删除
+  本次独占 workspace，`keep_workspace=True` 则保留。启动异常也遵循保留策略。
+- 批次解析与 cleanup 串行化；清理可重复调用。进程停止或目录回收失败显式报错，
+  未确认进程退出时保留目录；修复问题后可重试。
+- `reload_workers()` 清理后重启，默认重新建立 workspace；保留模式仍会重建 worker 目录。
+- parser 应返回内存中的指标/数组，或先将所需文件写入调用方实验目录。
+  临时路径不保证在下次仿真或 cleanup 后有效。
+- 不扫描其他 evaluator 或历史 namespace；`SIGKILL`、掉电、遗漏 cleanup 的残留
+  需另行核实，不能递归清空共享根目录。
+
+工作空间回收缺陷的修复背景见[归档记录](../30_归档备注/03_PythonSpectre工作空间回收记录.md)。
+
+## 5. 推荐接入与验证
+
+先确认网表可独立仿真、include 和 PDK 可访问、参数名有效；再由 adapter 构造
+`states` 和 parser，检查单项失败并使用 `try/finally` 清理。
+参数说明与完整调用示例见
+[实现目录说明](../../../spectre_cl/src/spectre_interactive/README.md#genericevaluator-api-与示例)，
+不在专题中维护第二份示例。profile 入口依赖根 `external/`，该目录为私有材料，不随源码分发。
+
+从根目录回归：
+
+```bash
+PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test
+PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
+```
+
+第一条验证主线、工作空间与下游契约，不启动真实 Spectre；第二条要求本机私有材料。
+正式变更接入面时还应验证实际下游的 adapter/parser；本仓库内的模拟契约测试不能
+代替下游全量回归。真实仿真仅在 simulator、许可和材料可用时按任务风险执行。

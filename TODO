@@ -2,38 +2,23 @@
 
 ## 当前活跃待办
 
-### Python 一键安装与发布（设计定稿，代码待启动）
+### Python 一键安装与发布收尾
 
 设计文档：`doc/develop_doc/20_专题记录/05_Python一键安装与发布设计.md`
 （2026-09-04 定稿，已同步专题索引、文档地图与路线图 3.4）。
 
-代码实施步骤：
+仅保留尚未收口的发布任务；打包地基、doctor、wheel 冒烟和已完成发布以专题及
+`CHANGELOG.md` 为准，不在此保留完成清单。
 
-P-a 打包地基：
-
-- [x] OrderedConcurrentPool 增加 FetchContent 回退（sibling 优先，缺失自动拉取）。
-- [x] 新增 `pyproject.toml`（scikit-build-core）与 CMake 安装规则，产出
-      `spiceunion` Python 模块。
-- [x] 本机干净 venv 中 `pip install .` + `import spiceunion` 通过（无 sibling
-      源码目录 + 全新 venv，wheel 构建成功，default 102/102 回归通过）。
-
-P-b 一键体验：
-
-- [x] 绑定 `spiceunion.doctor()` / `spiceunion doctor` console（复用 toolchain
-      探测）；干净 venv 安装后实跑通过。
-- [x] CI 云 runner 构建 wheel 并做 import + doctor 冒烟（`wheel-smoke` job
-      云端跑绿，2026-09-05）。
-- [x] 根 README 增加“Python 用户 3 分钟上手”（中英）。
-
-P-c 发布：
-
-- [x] 打 `v0.1.0` tag，PyPI 发布 sdist + manylinux wheel（TestPyPI 试跑 →
-      正式 PyPI 安装验收通过，2026-09-05）。
 - [ ] conda-forge feedstock 候选与 `ngspice` 联合安装验证
       （配方草稿在 `packaging/conda-forge/`）。
-- [x] 版本号同步三处 + CHANGELOG（v0.1.0 发布时已同步，策略写入专题 05）。
 - [ ] 发布后回归 `ci-pypi`（手动/定时：云上 package-smoke + 自托管 package-external）
       跑绿后收口；触发方式为 GitHub Actions → `ci-pypi` → Run workflow。
+
+### Python Spectre 稳定性
+
+- [ ] 定位 `broken pipe` 与常驻子进程稳定性问题，区分真实 Spectre、协议和 Python 包装层，
+      为复现问题补契约回归，再进行真实环境验证；接入边界见专题 08。
 
 ## 暂缓池
 
@@ -55,6 +40,10 @@ P-c 发布：
 - [ ] Xyce / Hspice 多仿真器扩展。
 - [ ] Ngspice 常驻/服务模式 backend 评估（触发条件与验证步骤见
       `doc/develop_doc/30_归档备注/02_仿真器常驻模式评估备注.md`）。
+- [ ] Python Spectre evaluator/parser 职责重构评估，需先明确实际问题与下游契约，
+      不将电路业务解析反向写入通用层。
+- [ ] 评估将组件 `spectre_cl/local/` 的既有本地产物集中到根 `local/`，
+      本轮只合并文档，不移动这些数据。
 
 ## 监控项
 
@@ -69,6 +58,13 @@ P-c 发布：
 
 ## 归档
 
+- 文档入口收敛（2026-11-25）：唯一 README 规范为 `doc/README_GUIDE.md`；
+  Python Spectre 职责与下游契约合并至 `doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md`，
+  已解决 workspace 问题进入归档 03；组件待办并入根 TODO，删除重复文档树与独立 TODO。
+  验证：69 份文档、69 个相对链接、7 个锚点及 6 张 Mermaid 图检查通过，Python 主线
+  32/32；未改运行代码、API、私有材料或下游，未改写既有提交历史。
+- Python Spectre 工作空间回收缺陷：`doc/develop_doc/30_归档备注/03_PythonSpectre工作空间回收记录.md`。
+- BGR 调参实验与基线回退记录：本地私有 `external/netlist/BGR_AMP/doc/tuning/README.md`。
 - 项目职责声明同步（2026-11-25）：定位调整为电路仿真自动化的执行、结果读取与
   通用指标提取基础设施项目；章程作为职责与非目标的权威来源，根 README/AGENTS、
   文档地图、当前事实、架构及用户/组件说明同步。明确两条执行路径、通用指标与电路

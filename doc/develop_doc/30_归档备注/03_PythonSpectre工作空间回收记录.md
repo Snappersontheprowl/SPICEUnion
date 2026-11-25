@@ -1,6 +1,10 @@
-# Workspace 在共享内存中累积
+# Python Spectre 工作空间回收记录
 
 状态：`resolved`（2026-11-21）
+最后验证：`2026-11-25`（迁移归档并核对代码，未重跑真实仿真）
+
+本文保留已解决缺陷的原因与修复背景，不作为当前接口的平行说明。
+当前生命周期约束以[组件与下游契约](../20_专题记录/08_PythonSpectre组件与下游契约.md)为准。
 
 ## 原因
 
@@ -27,7 +31,7 @@ Spectre 进程，没有删除 `<work_dir_base>/<workspace_namespace>/`。
 上游仍需用 `try/finally` 调用 `cleanup()`，并在返回前把需要长期保存的指标、日志
 摘要或原始文件写入自己的实验产物目录。`parse_func` 返回的临时文件路径不保证在
 下一次仿真或 `cleanup()` 后存在。接口示例见
-[spectre_interactive README](../src/spectre_interactive/README.md)。
+[spectre_interactive README](../../../spectre_cl/src/spectre_interactive/README.md)。
 
 ## 边界与历史残留
 
@@ -37,8 +41,9 @@ Spectre 进程，没有删除 `<work_dir_base>/<workspace_namespace>/`。
 
 ## 验证
 
-`test/test_workspace_lifecycle.py` 覆盖默认回收、调试保留、重载、重复 cleanup、
+`spectre_cl/test/test_workspace_lifecycle.py` 覆盖默认回收、调试保留、重载、重复 cleanup、
 历史与并发目录隔离、namespace 越界和符号链接拒绝、启动失败、停止失败重试、
 解析与清理互斥，以及优雅退出超时后的 kill/wait 顺序。
-同时回归 `test/test_spectre_daemon.py`、`test/test_yield_opt_contract.py`
-与 `test/test_package_native.py`。这些测试不要求真实 Spectre。
+相关回归还包括组件测试目录下的 `test_spectre_daemon.py`、`test_yield_opt_contract.py`
+与 `test_package_native.py`。这些测试不要求真实 Spectre；本节说明原修复的验证范围，
+不代表本次文档迁移重跑了仿真。

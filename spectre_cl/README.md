@@ -23,7 +23,8 @@
 启动与清理错误可抛异常。该契约不同于 C++/binding 的结构化状态和 ResultIR，
 统一维护不表示两条路径已经统一运行时或失败语义。
 
-下游责任边界见 [EXTERNAL_INFRA_CONTRACT.md](EXTERNAL_INFRA_CONTRACT.md)，
+下游责任边界见主文档中的
+[Python Spectre 组件与下游契约](../doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md)，
 模块 API 与调用示例见 [实现说明](src/spectre_interactive/README.md)。
 
 ## 目录与管理
@@ -34,7 +35,6 @@
 | --- | --- | --- |
 | `src/spectre_interactive/` | 维护中的 Python 实现 | SPICEUnion 跟踪 |
 | `test/` | 主线与下游契约测试 | SPICEUnion 跟踪 |
-| `doc/` | 组件问题与职责说明 | SPICEUnion 跟踪 |
 | `../external/` | 网表、PDK、profile 及材料测试 | 私有，不入库 |
 | `reference/` | 历史探索与第三方参考副本 | 原位保留，不入库 |
 | `local/` | 既有本地产物与历史归档 | 原位保留，不入库 |
@@ -43,7 +43,9 @@
 新增实现只进入 `src/spectre_interactive/`；通用测试使用 `test/test_<模块或行为>.py`。
 参考资料和运行产物不承载正式实现，也不随源码提交。
 
-根 `TODO` 负责跨组件任务；本目录 `TODO` 仅记录组件未完成事项。
+职责契约和问题归档统一放入根 `doc/develop_doc/`，写作规范只维护根
+`doc/README_GUIDE.md`，本目录不再维护独立文档树或 `TODO`。
+未完成事项统一进入根 `TODO`。
 提交在 SPICEUnion 根目录执行，不在本目录初始化新仓库。
 原独立 Git 历史保存在根 `local/archive/spectre_cl/20261125_160409/`，不随仓库分发。
 

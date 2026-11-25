@@ -29,6 +29,8 @@ PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
 - 在 SPICEUnion 根目录提交，只包含任务相关文件；不得初始化或恢复嵌套 `.git`。
 - 私有材料、运行产物、第三方参考副本与旧 Git 备份不加入源码提交。
 - 重构前先在 SPICEUnion 根 `TODO` 写步骤；完成后当轮收口，并同步根与组件 README。
-- 本目录 `TODO` 仅记录组件未完成事项，跨组件计划以根 `TODO` 为准。
+- 未完成事项统一进入根 `TODO`，本目录不再维护独立任务清单。
+- 组件职责与下游契约在根 `doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md`
+  维护，已解决问题进入主归档；本目录只保留就近 README 与局部协作约定。
 - 行为、入口、配置与测试方式变化时，及时同步相关文档。
 - README 使用中文，写法可参考根 `doc/README_GUIDE.md`。

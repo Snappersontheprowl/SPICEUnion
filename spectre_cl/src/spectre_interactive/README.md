@@ -5,19 +5,12 @@
 本组件现在由 SPICEUnion 统一维护，不再有独立 Git 仓库。本说明中 `src/`、`test/`
 相对组件目录 `spectre_cl/`，而 `external/` 均指 SPICEUnion 根目录的私有共享材料。
 下方单模块测试命令在 `spectre_cl/` 下执行；根目录完整回归方式见组件 README。
+职责与下游稳定接入面以主开发文档中的
+[组件与下游契约](../../../doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md)为准，
+本说明展开模块 API 与使用示例。
 
 这个包的职责很聚焦：管理 Spectre 常驻进程、并发分发参数化仿真任务、隔离 worker
 工作目录，把每个任务对应的结果目录交回给上层解析逻辑，并提供通用结果读取原语。
-
-如果把整个自动化链路拆开看：
-
-1. `spectre_interactive` 属于通用执行与结果读取层
-2. `external/netlist`、`external/pdk`、`external/profiles` 属于共享用户材料层
-3. 上游项目自己的 adapter 属于算法适配层
-4. 优化、筛选、实验编排属于决策层
-
-本目录不维护项目级业务 parser 语义。若某个电路的解析逻辑需要被多个算法项目复用，
-应放入 `external/profiles/`。
 
 ## 当前状态
 
@@ -214,129 +207,7 @@ worker/run 目录交给该 profile。具体指标仍由 `external/profiles/` 承
 声明，不支持的选项会报错。BGR 的指标依赖和单项结果用法见
 [profile 说明](../../../external/profiles/bgr_amp_all/README.md)。
 
-## 允许依赖方向
-
-当前目录暂不做物理拆分，但依赖方向应按下面的逻辑边界保持单向：
-
-```text
-generic_evaluator.py
-  -> daemon_pool.py
-  -> spectre_daemon.py
-
-task_library.py
-  -> psf_ascii_reader.py
-  -> libpsf_reader.py
-  -> metric_primitives.py
-
-profile_runner.py
-  -> external.profiles.<profile_id>.extract_metrics
-
-external.profiles.*
-  -> psf_ascii_reader.py / libpsf_reader.py / metric_primitives.py / task_library.py
-```
-
-推荐保持：
-
-- runtime / execution 层不 import `external.profiles.*`
-- result readers / primitives 层不 import `external.profiles.*`
-- result readers / primitives 层不 import `daemon_pool.py` 或 `spectre_daemon.py`
-- `metric_primitives.py` 不 import 任何 Spectre 文件格式 reader
-- `external/profiles/` 不直接 `import libpsf`，需要 binary/native PSF 时复用 `libpsf_reader.py`
-- `task_library.py` 保持 legacy/convenience facade，不继续叠加项目级指标语义
-
-## 推荐调用模型
-
-推荐把整体调用链理解成下面这样：
-
-```text
-states
-  -> GenericEvaluator
-  -> DaemonPool
-  -> SpectreDaemon workers
-  -> Spectre
-  -> worker work_dir
-  -> parse_func(work_dir)
-  -> results
-```
-
-对上游项目来说，最重要的是两件事：
-
-- 传入一批参数状态 `states`
-- 提供自己的 `parse_func(work_dir)`
-
-## 稳定接入面
-
-当前推荐把下面两项视为稳定契约：
-
-- `GenericEvaluator`
-- worker 工作目录约定
-
-推荐导入方式：
-
-```python
-from src.spectre_interactive.generic_evaluator import GenericEvaluator
-```
-
-## 契约分层
-
-为了把执行层和上层业务层边界保持清楚，建议把当前接口分成三层理解。
-
-### 主契约
-
-主契约是上游项目应优先依赖、并默认视为稳定的接口：
-
-- `GenericEvaluator`
-- `results = evaluator.run(states, parse_func)`
-- `parse_func(work_dir) -> Any`
-- worker `work_dir` 结果目录交付约定
-
-如果上游只依赖这一层，那么它看到的 `spectre_interactive` 就是一个批量 Spectre
-执行黑盒。
-
-### 辅助契约
-
-辅助契约是推荐复用的 helper 接口，但不应被理解成这个包最核心的稳定面：
-
-- `psf_ascii_reader.py` 中的 PSFASCII 读取原语
-- `libpsf_reader.py` 中的 libpsf-backed 读取原语
-- `metric_primitives.py` 中的通用数学指标原语
-- `task_library.py` 中的 legacy/convenience helper，例如：
-  - `get_result_dir`
-  - `fetch_dc_value`
-  - `fetch_ac_curves`
-  - `fetch_tran_settling`
-  - `parse_sens_legacy_format`
-  - `calc_ugbw_and_pm`
-
-这些函数适合被上游 parser 直接复用，用来减少重复的结果文件读取代码。
-
-但它们的职责仍然只是：
-
-- 定位结果目录
-- 读取原始数据
-- 做通用数学处理
-
-它们不负责：
-
-- 项目级指标定义
-- 目标函数计算
-- 评分逻辑
-- 业务决策语义
-
-### 非契约
-
-下面这些属于当前执行层内部实现细节，不建议上游直接依赖：
-
-- `SpectreDaemon` 的子进程管理方式
-- SKILL 握手与命令拼接细节
-- stdout 完成标志判断逻辑
-- worker 抢占调度实现
-- transport failure / broken pipe 的恢复细节
-
-如果上游业务开始直接依赖这些内容，通常就说明边界已经从“执行层接口”泄漏到了
-“执行层内部实现”。
-
-## `GenericEvaluator` 接口契约
+## `GenericEvaluator` API 与示例
 
 ### 初始化参数
 
@@ -387,7 +258,7 @@ def parse_func(work_dir: str) -> dict[str, float]:
 
 
 evaluator = GenericEvaluator(
-    netlist_path="external/netlist/AMP/sens/input.scs",
+    netlist_path="path/to/input.scs",
     num_workers=4,
     workspace_namespace="demo_run",
 )
@@ -402,15 +273,10 @@ finally:
     evaluator.cleanup()
 ```
 
-`cleanup()` 会等待当前批次及解析完成，停止并回收所有 worker 进程，然后按
-`keep_workspace` 策略处理本次 workspace。它可以重复调用；清理后提交非空任务会
-报错，需先 `reload_workers()`。初始化失败也会等待所有启动线程、停止进程并执行
-同一目录保留策略。停止或目录清理失败明确报错，不把失败当作成功。
-
-需要保留完整原始文件时，在构造中使用 `keep_workspace=True`；需要长期保存的文件
-应在清理前复制到实验目录。默认清理仅回收本次新建的临时 workspace，不扫描历史。
-`SIGKILL`、掉电、调用方遗漏 `finally` 的情况不保证回收，问题说明见
-[workspace issue](../../doc/issues.md)。
+示例中的网表、参数和节点名需要替换为实际输入；parser 返回前应读取所需数据。
+`cleanup()` 默认回收本次 workspace，调试保留使用 `keep_workspace=True`。
+所有权、并发解析、重载与失败重试的完整约束统一见
+[生命周期契约](../../../doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md#4-执行与工作空间生命周期)。
 
 如果是长时间运行流程，也可以在合适的时候调用：
 
@@ -434,20 +300,8 @@ worker_2/
 ...
 ```
 
-这带来两个直接效果：
-
-- 同一个 evaluator 内部的 worker 目录彼此隔离
-- 不同 evaluator 并发运行时默认也会隔离
-
-上游 `parse_func` 接收到的就是某个具体 worker 的 `work_dir`。
-
-`workspace_namespace` 必须是单个目录名，不允许绝对路径、`.`、`..` 或嵌套路径。
-已有 namespace（包括保留的历史结果和符号链接）不会被接管或覆盖，构造直接报错；
-默认自动生成新的 namespace，显式命名时应确保该名字尚未使用。
-同一个 evaluator 的正常 `reload_workers()` 可以重新使用自己保留的 namespace。
-
-`work_dir` 属于临时空间，后续仿真可以重写结果，默认 `cleanup()` 会移除整个 namespace。
-parser 应返回已读取的指标或数组；若返回文件路径，需要调用方自行复制和持久化。
+`parse_func` 接收到单个 worker 的 `work_dir`；该目录是可复用的临时空间。
+namespace 所有权与路径有效期统一见上面的生命周期契约，不在本说明重复维护。
 
 ## `task_library` 使用建议
 
