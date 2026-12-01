@@ -5,6 +5,8 @@
 
 项目整体定位与非目标以[项目章程](../doc/develop_doc/00_项目总览/00_项目章程.md)为准；
 本文只说明 Python Spectre 组件的职责、使用方式与接入契约，不另立项目定位。
+VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vscode/`，
+包含原组件的 Conda 环境管理设置；Python 解释器按本机环境选择。
 
 ## 能力与边界
 

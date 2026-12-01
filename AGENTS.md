@@ -13,6 +13,8 @@ SPICEUnion 是面向电路仿真自动化的执行、结果读取与通用指标
 
 - 代码编辑工具：`VSCode`
 - 项目根目录：仓库根目录（本机示例：`~/my_lab/projects/SPICEUnion`）
+- VSCode 统一以 SPICEUnion 根目录作为工作区，共享配置放在根 `.vscode/`，
+  组件不再维护平行配置；共享设置不写入个人解释器或环境的绝对路径。
 
 ## Git 与提交流程
 
