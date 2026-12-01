@@ -3,6 +3,8 @@
 cmake-build-*/
 /local/*
 !/local/README.md
+/old/*
+!/old/README.md
 /doc/resume/
 /doc/study_notes/
 # Shared decks, profiles and documentation are versioned; PDK stays local.

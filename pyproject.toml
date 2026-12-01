@@ -21,7 +21,7 @@ spiceunion = "spiceunion_cli:main"
 
 [tool.scikit-build]
 minimum-version = "build-system.requires"
-sdist.exclude = ["spectre_cl/**", "external/**"]
+sdist.exclude = ["spectre_cl/**", "external/**", "old/**"]
 
 [tool.scikit-build.cmake.define]
 SPICEUNION_BUILD_PYTHON_BINDINGS = "ON"

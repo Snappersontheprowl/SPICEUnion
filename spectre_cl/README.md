@@ -38,11 +38,13 @@
 | `../external/` | 网表、profile 及材料测试 | 除 PDK 外由 SPICEUnion 跟踪 |
 | `../external/pdk/` | 本机 PDK 与工艺入口 | 本地保留，不入库 |
 | `reference/` | 历史探索与第三方参考副本 | 原位保留，不入库 |
-| `local/` | 既有本地产物与历史归档 | 原位保留，不入库 |
+| `local/` | 既有本地运行产物 | 原位保留，不入库 |
+| `../old/` | 全项目废弃资产，包含迁出的组件历史材料 | 仅目录 README 入库 |
 
 保留 `spectre_cl`、`spectre_interactive` 及模块文件的现有名称，因为它们是下游依赖入口。
 新增实现只进入 `src/spectre_interactive/`；通用测试使用 `test/test_<模块或行为>.py`。
 参考资料和运行产物不承载正式实现，也不随源码提交。
+组件原有废弃资产已迁至根 `old/`，本组件内不再维护平行历史归档目录。
 
 职责契约和问题归档统一放入根 `doc/develop_doc/`，写作规范只维护根
 `doc/README_GUIDE.md`，本目录不再维护独立文档树或 `TODO`。

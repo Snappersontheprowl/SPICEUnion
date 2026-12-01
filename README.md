@@ -149,6 +149,7 @@ external/        shared netlists / profiles / tests / docs (PDK excluded from Gi
 tests/           GoogleTest suites and fixtures
 doc/             end-user guide + internal development docs (Simplified Chinese mostly)
 local/           local run outputs / external build products (not versioned)
+old/             retired assets for the whole project (only README is versioned)
 build/           CMake build products (not versioned)
 third_party/     vendored build recipes for third-party dependencies
 packaging/       wheel / conda-forge release materials

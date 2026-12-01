@@ -42,8 +42,8 @@
       `doc/develop_doc/30_归档备注/02_仿真器常驻模式评估备注.md`）。
 - [ ] Python Spectre evaluator/parser 职责重构评估，需先明确实际问题与下游契约，
       不将电路业务解析反向写入通用层。
-- [ ] 评估将组件 `spectre_cl/local/` 的既有本地产物集中到根 `local/`，
-      本轮只合并文档，不移动这些数据。
+- [ ] 评估将组件 `spectre_cl/local/runtime/` 的既有运行产物集中到根 `local/runtime/`；
+      废弃资产已迁至根 `old/`，此待办仅涉及仍留在组件内的 runtime 数据。
 
 ## 监控项
 
@@ -59,6 +59,12 @@
 
 ## 归档
 
+- 废弃资产归档提升到项目根目录（2026-12-01）：`spectre_cl/local/old/` 整体迁至
+  根 `old/`，承载全项目废弃资产，不保留旧路径链接。21 个文件全部保留，除职责 README
+  外的 20 个文件哈希及权限未变；仅 `old/README.md` 入库，历史资产仍本地忽略，
+  `old/**` 显式排除 sdist。组件 runtime 和根 `local/archive/` 未移动。
+  验证：118 份文档、138 个相对链接、9 个锚点、6 张 Mermaid 图及忽略规则/空白检查通过。
+  未执行历史脚本、未改运行实现或下游、未重跑仿真与包构建、未推送远程。
 - external 非 PDK 内容纳入版本管理（2026-12-01）：121 个网表、profile、测试、脚本、
   文档与图片/PDF 纳入 Git，仅 `external/pdk/` 整个目录保持本地装配，缓存/运行产物
   仍忽略。包分发不变，整个 external 仍排除 wheel/sdist。既有 include 和下游路径不变，
