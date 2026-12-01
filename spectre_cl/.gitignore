@@ -1,9 +1,5 @@
-# Local experiment assets remain unversioned after moving out of reference.
+# Local experiment assets are not versioned.
 /spectre_try/
-
-# Only reference navigation and explicitly registered submodules are versioned.
-/reference/*
-!/reference/README.md
 
 # Track reference navigation and registered gitlinks, not arbitrary local copies.
 /refer_projects/*

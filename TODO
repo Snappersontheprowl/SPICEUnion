@@ -57,6 +57,10 @@
 
 ## 归档
 
+- 空置参考目录移除（2026-12-02）：删除仅剩冗余 README 的 `spectre_cl/reference/`，
+  同步清理忽略规则、组件约定与当前事实/架构入口，修正本地实验资料归属说明。
+  4 份修改文档的 12 个相对链接、代码块与空白检查通过；实验区/学习笔记/PDK 忽略规则
+  和两个子模块的版本及干净状态保持不变。未改运行代码、未重跑测试或仿真、未推送远程。
 - 第三方参考子模块提升至组件目录（2026-12-01）：refer_projects 经 git mv 提升为
   `spectre_cl/refer_projects/`，与 spectre_try/reference 平级；旧目录移除，不留兼容链接。
   `.gitmodules`、gitfile 和 core.worktree 已同步，子模块标识及 Git 对象存储位置不改；
