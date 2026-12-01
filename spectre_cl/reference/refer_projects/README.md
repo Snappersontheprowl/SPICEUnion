@@ -48,6 +48,6 @@ git add spectre_cl/reference/refer_projects/pyspectre
 
 - 子目录按稳定上游项目名命名；新增参考项目需登记 `.gitmodules`、父仓库 gitlink 和本说明。
 - 本目录只跟踪 README 与已登记子模块，不能把展开的第三方源码当成普通父仓库文件提交。
-- Spectre 帮助与实验仍在相邻的本地参考目录，不因子模块接入而公开。
+- Spectre 帮助与实验位于组件 `spectre_try/` 本地实验参考区，不因子模块接入而公开。
 - 当前整个 `spectre_cl/` 排除 wheel/sdist，参考子模块也不进入 Python 安装包。
 - 本目录仅为参考：不自动执行上游脚本、安装依赖或连接 EDA 环境。

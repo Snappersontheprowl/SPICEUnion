@@ -57,6 +57,16 @@
 
 ## 归档
 
+- Spectre 实验参考区提升至组件目录（2026-12-01）：原参考区的 spectre_try 整体迁至
+  `spectre_cl/spectre_try/`，与 `reference/` 平级，不留旧入口或兼容链接；新增整目录
+  忽略规则，实验资料不入库。78 个文件全部保留，52 个文件内容不变，26 个文件仅做
+  路径适配，全部权限保持不变；帮助与原始日志未改。修正扫描脚本固定层级定位，
+  根 `local/runtime/spectre_try/`、下游模块入口、第三方子模块和包排除范围不变。
+  活跃文档/网表/脚本、学习笔记、组件及开发文档已同步；完整原目录、校验清单、
+  路径替换清单与完整性结果位于 `local/archive/spectre_try_relocation/20261201/`。
+  验证：Python 主线 32/32、profile 32/32，15 个 Python 文件语法、12 个实验根定位、
+  默认/环境覆盖 runtime、扫描脚本路径与 --help、21 个文档链接及学习笔记链接通过。
+  活跃材料无旧路径引用；未运行真实仿真、未重建安装包、未修改下游或推送远程。
 - Spectre 命令行参考资料归并（2026-12-01）：原 `spectre_cl/reference/spectre/`
   整体迁至 `spectre_cl/reference/spectre_try/cli_reference/`，明确保存命令行帮助与
   历史日志快照，不作为执行实现或新运行产物目录。3 个文件全部保留，仅重写职责 README，
