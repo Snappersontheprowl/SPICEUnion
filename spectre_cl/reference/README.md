@@ -19,11 +19,10 @@
 
 ## 当前参考入口
 
-- `spectre/`
-  - Spectre 帮助文本、日志与命令参考。
 - `spectre_try/`
   - Spectre 尝试与经验积累区，用于保存各种电路、仿真类型和 PDK 探索材料。
   - 该目录只作为参考资料，不是 `spectre_cl` 的主线执行入口。
+  - `cli_reference/` 保存 Spectre 命令行帮助与历史日志快照，不作为运行产物目录。
   - PDK 学习笔记由根 `doc/study_notes/PDK模型学习/` 统一维护，仍为本地忽略资料。
   - 纳入范围与排除范围见 `spectre_try/docs/INTEGRATION_NOTE.md`。
 - `refer_projects/`
