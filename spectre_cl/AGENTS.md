@@ -8,7 +8,8 @@
 - 共享网表、PDK、用户层 profile 和材料测试位于父目录 `external/`。
 - 保留现有模块路径与对外契约。下游 `yield_opt` 依赖本目录，不因维护归属调整而改名。
 - 废弃资产统一放入 SPICEUnion 根 `old/`，默认只查看其 README；本组件的历史资产
-  已迁出 `local/`。`reference/` 和本地运行数据默认不修改，除非任务明确要求。
+  与运行产物分别迁至根 `old/`、`local/runtime/`，不再维护组件 `local/`。
+  `reference/` 和历史运行快照默认不修改，除非任务明确要求。
 
 ## 环境与测试
 

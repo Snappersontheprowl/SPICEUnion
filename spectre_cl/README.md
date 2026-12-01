@@ -40,13 +40,15 @@ VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vsco
 | `../external/` | 网表、profile 及材料测试 | 除 PDK 外由 SPICEUnion 跟踪 |
 | `../external/pdk/` | 本机 PDK 与工艺入口 | 本地保留，不入库 |
 | `reference/` | 历史探索与第三方参考副本 | 原位保留，不入库 |
-| `local/` | 既有本地运行产物 | 原位保留，不入库 |
+| `../local/runtime/` | 全项目统一运行产物，包含迁出的组件结果 | 本地保留，不入库 |
 | `../old/` | 全项目废弃资产，包含迁出的组件历史材料 | 仅目录 README 入库 |
 
 保留 `spectre_cl`、`spectre_interactive` 及模块文件的现有名称，因为它们是下游依赖入口。
 新增实现只进入 `src/spectre_interactive/`；通用测试使用 `test/test_<模块或行为>.py`。
 参考资料和运行产物不承载正式实现，也不随源码提交。
 组件原有废弃资产已迁至根 `old/`，本组件内不再维护平行历史归档目录。
+原有运行产物已合并到根 `local/runtime/`，组件 `local/` 也已移除；历史快照中的
+绝对路径保持不变，复跑前需核对，不以旧路径链接维持入口。
 
 职责契约和问题归档统一放入根 `doc/develop_doc/`，写作规范只维护根
 `doc/README_GUIDE.md`，本目录不再维护独立文档树或 `TODO`。
@@ -84,4 +86,5 @@ python external/netlist/BGR_AMP/sweep_design.py --help
 缺失时跳过。第三条仅查看帮助不启动仿真，实际扫描需要本机 PDK 和 Spectre。
 修改执行器时优先回归 `test_spectre_daemon.py`、`test_workspace_lifecycle.py`、
 `test_yield_opt_contract.py`；真实仿真再核对根 `external/pdk/`。
-共享扫描脚本的结果进入根 `local/runtime/`，既有组件内的本地产物保持原位。
+共享扫描脚本与迁入的历史运行结果均位于根 `local/runtime/`；显式配置 Python evaluator
+工作空间时也使用该根目录，默认共享内存路径与清理策略不变。
