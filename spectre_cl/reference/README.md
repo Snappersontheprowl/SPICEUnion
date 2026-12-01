@@ -24,7 +24,7 @@
 - `spectre_try/`
   - Spectre 尝试与经验积累区，用于保存各种电路、仿真类型和 PDK 探索材料。
   - 该目录只作为参考资料，不是 `spectre_cl` 的主线执行入口。
-  - PDK 学习笔记集中在其 `docs/study/PDK模型学习/`，工艺专属笔记按工艺分目录。
+  - PDK 学习笔记由根 `doc/study_notes/PDK模型学习/` 统一维护，仍为本地忽略资料。
   - 纳入范围与排除范围见 `spectre_try/docs/INTEGRATION_NOTE.md`。
 - `refer_projects/`
   - 第三方参考子模块集合，目前包含 `pyspectre/` 和 `skillbridge/`。
