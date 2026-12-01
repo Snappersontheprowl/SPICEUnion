@@ -1,9 +1,9 @@
-# 自托管 runner 流水线：EDA 预设（需要 spectre 许可 + 私有材料目录 + libpsf）
+# 自托管 runner 流水线：EDA 预设（需要 spectre 许可 + 本地 PDK + libpsf）
 #
 # 运行前提（本机自托管 runner 机器）：
 #   - 注册 runner 并打 label：eda（仓库 Settings → Actions → Runners）
 #   - spectre 位于 PATH，license 可达
-#   - 材料目录含 external/netlist 与 external/pdk（私有，不入库）
+#   - 材料目录含 external/netlist（源码提供）与 external/pdk（本地装配，不入库）
 #   - libpsf 已构建（本机 local/external/libpsf/install-pic 或等价路径）
 #
 # 前置配置（仓库 Secrets and variables → Actions → Secrets）：

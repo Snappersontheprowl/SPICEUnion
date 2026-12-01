@@ -40,7 +40,8 @@ scripts/verify_all_presets.sh
 说明：
 
 - `external` / `external-libpsf` 预设需要你自己的 Spectre / Ngspice 许可与
-  私有网表 / PDK 材料，**不是必须的**；仓库不捆绑也不引用任何私有材料；
+  本地 PDK 材料，**不是必须的**；网表与 profile 在 `external/` 中跟踪，
+  `external/pdk/` 不入库，真实仿真前需检查 include 路径及本机工艺文件；
 - 验证数字等事实统一维护在 `00_项目总览/01_当前事实状态.md`，不要散写进
   README；
 - 新增 fixture 前先读 `tests/fixtures/README.md` 的约束（小体积、可重复、

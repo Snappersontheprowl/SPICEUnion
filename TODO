@@ -47,7 +47,8 @@
 
 ## 监控项
 
-- [ ] 本地材料 `external/` 行为基线变化时，同步审视 SPICEUnion 当前事实文档与契约测试。
+- [ ] 共享材料 `external/` 行为基线变化时，同步审视 SPICEUnion 当前事实文档与契约测试；
+      PDK 仍仅本地装配。
 - [ ] 对齐现有 Spectre 外部回归与材料基线：AMP/dc 未保存测试要求的 `V0:p`；
       BGR_AMP/dc 将 `rawfmt=psfascii` 放在 include 文件中，当前格式报告与期望不一致。
       2026-11-25 迁移验收 `external-libpsf` 共 132 项，130 通过、上述 2 项失败。
@@ -58,13 +59,21 @@
 
 ## 归档
 
+- external 非 PDK 内容纳入版本管理（2026-12-01）：121 个网表、profile、测试、脚本、
+  文档与图片/PDF 纳入 Git，仅 `external/pdk/` 整个目录保持本地装配，缓存/运行产物
+  仍忽略。包分发不变，整个 external 仍排除 wheel/sdist。既有 include 和下游路径不变，
+  文档历史产物引用标注为本地记录，导入文本只做空白整理。
+  验证：本机 profile 32/32、Python 主线 32/32；无 PDK 干净快照 profile 31 通过/1 跳过、
+  Python 主线 32/32；default 104 通过/9 跳过。116 份文档的 135 个相对链接、9 个锚点、
+  代码块及 6 张 Mermaid 图通过检查。已确认 PDK/缓存未纳入暂存区，凭据规则扫描无命中；
+  未运行真实仿真、未修改下游或既有历史、未推送远程。
 - 文档入口收敛（2026-11-25）：唯一 README 规范为 `doc/README_GUIDE.md`；
   Python Spectre 职责与下游契约合并至 `doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md`，
   已解决 workspace 问题进入归档 03；组件待办并入根 TODO，删除重复文档树与独立 TODO。
   验证：69 份文档、69 个相对链接、7 个锚点及 6 张 Mermaid 图检查通过，Python 主线
   32/32；未改运行代码、API、私有材料或下游，未改写既有提交历史。
 - Python Spectre 工作空间回收缺陷：`doc/develop_doc/30_归档备注/03_PythonSpectre工作空间回收记录.md`。
-- BGR 调参实验与基线回退记录：本地私有 `external/netlist/BGR_AMP/doc/tuning/README.md`。
+- BGR 调参实验与基线回退记录：`external/netlist/BGR_AMP/doc/tuning/README.md`。
 - 项目职责声明同步（2026-11-25）：定位调整为电路仿真自动化的执行、结果读取与
   通用指标提取基础设施项目；章程作为职责与非目标的权威来源，根 README/AGENTS、
   文档地图、当前事实、架构及用户/组件说明同步。明确两条执行路径、通用指标与电路

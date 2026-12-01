@@ -1,7 +1,7 @@
 # Python Spectre 组件与下游契约
 
 状态：`active`
-最后验证：`2026-11-25`（文档与代码契约核对，不代表本轮重新执行真实仿真）
+最后验证：`2026-12-01`（文档与代码契约核对，不代表本轮重新执行真实仿真）
 适用范围：`spectre_cl/src/spectre_interactive/` 及其下游源码接入
 代码与测试锚点：
 
@@ -25,7 +25,7 @@
 | 层次 | 位置 | 责任 |
 |---|---|---|
 | 通用执行与读取 | `spectre_cl/src/spectre_interactive/` | Spectre 常驻进程、批量分发、worker 隔离、结果读取与数学原语 |
-| 共享电路材料 | 本地私有 `external/` | 网表、PDK 引用、profile、节点/支路选择、指标字段与单位约定 |
+| 共享电路材料 | 版本管理中的 `external/`，仅 `pdk/` 为本地材料 | 网表、PDK 引用、profile、节点/支路选择、指标字段与单位约定 |
 | 算法适配 | 下游项目的 adapter，例如 `yield_opt` 的 `src/interface/` | 将自身数据结构映射为参数状态，选择网表/profile，检查失败和输出字段 |
 | 决策 | 下游应用 | 优化目标、约束、penalty、良率分析与实验编排 |
 
@@ -105,7 +105,8 @@ OrderedConcurrentPool；也不输出 C++ ResultIR。其回调结果和失败语�
 `states` 和 parser，检查单项失败并使用 `try/finally` 清理。
 参数说明与完整调用示例见
 [实现目录说明](../../../spectre_cl/src/spectre_interactive/README.md#genericevaluator-api-与示例)，
-不在专题中维护第二份示例。profile 入口依赖根 `external/`，该目录为私有材料，不随源码分发。
+不在专题中维护第二份示例。profile 入口依赖随源码跟踪的根 `external/`，
+其中仅 `pdk/` 不入库；整个目录仍不进入当前 wheel/sdist。
 
 从根目录回归：
 
@@ -114,6 +115,7 @@ PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test
 PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
 ```
 
-第一条验证主线、工作空间与下游契约，不启动真实 Spectre；第二条要求本机私有材料。
+第一条验证主线、工作空间与下游契约，不启动真实 Spectre；第二条使用源码中的材料，
+原生工艺表达式对照用例缺少本机 PDK 时跳过，其余用例不要求 PDK。
 正式变更接入面时还应验证实际下游的 adapter/parser；本仓库内的模拟契约测试不能
 代替下游全量回归。真实仿真仅在 simulator、许可和材料可用时按任务风险执行。

@@ -130,7 +130,7 @@ ParameterState batch
   worker isolation, PSF readers, metric primitives, and profile loading;
 - maintained and versioned with SPICEUnion, preserving existing downstream
   imports and call contracts;
-- circuit-specific recipes live in private `external/profiles/` or the caller;
+- circuit-specific recipes live in versioned `external/profiles/` or the caller;
   optimizers, objectives, and yield-analysis algorithms remain downstream.
 
 ## Repository layout
@@ -145,6 +145,7 @@ src/parse/       ResultIR helpers and optional libpsf backend
 src/toolchain/   simulator discovery / version probing
 bindings/python/ optional pybind11 bindings
 spectre_cl/      maintained Python Spectre execution component (source checkout only)
+external/        shared netlists / profiles / tests / docs (PDK excluded from Git)
 tests/           GoogleTest suites and fixtures
 doc/             end-user guide + internal development docs (Simplified Chinese mostly)
 local/           local run outputs / external build products (not versioned)
@@ -192,11 +193,13 @@ If the pool repository lives elsewhere, pass
 | `python-libpsf-pic` | Python bindings + libpsf (PIC static link) |
 
 External-simulation presets are **opt-in**: they require your own licensed
-simulator and private netlist / PDK materials. Proprietary materials are not
-bundled in the public repository or release packages.
+simulator and locally supplied PDK files. Shared netlists, profiles, tests, and
+documentation are versioned under `external/`; `external/pdk/` is excluded from
+Git. The whole `external/` tree remains excluded from current release packages.
 
 本地 Spectre 材料位于 `<SPICEUnion>/external/`，包含 `netlist/`、`pdk/`、
-`profiles/` 与 `tests/`，仍作为私有材料排除 Git 跟踪及发布。
+`profiles/` 与 `tests/`。除 `pdk/` 外均由本仓库跟踪；`pdk/` 的全部内容仅在本地保留，
+Python 缓存与运行产物仍忽略。Git 跟踪不改变发布范围，当前 wheel/sdist 仍不包含 `external/`。
 `spectre_cl/` 是由 SPICEUnion 统一维护、提交的 Python Spectre 执行组件，
 不再拥有独立 `.git`。其源码、测试和维护文档由本仓库跟踪；原有模块路径与
 `GenericEvaluator` 等 API 保持不变，供 `yield_opt` 等下游继续直接使用。
@@ -408,8 +411,9 @@ ctest --preset default --output-on-failure
 
 预设一览：`default`（无外部 EDA）、`external`（真实外部仿真）、`libpsf`、
 `external-libpsf`（真实网表端到端）、`python`、`python-libpsf-pic`。真实仿真
-预设需要你自己的 simulator 许可与私有网表 / PDK 材料。公开仓库与发布包不捆绑这些
-材料；本地可通过材料目录配置接入根 `external/` 等私有位置。
+预设需要你自己的 simulator 许可与本地 PDK。根 `external/` 的网表、profile、测试和
+文档随源码管理，`external/pdk/` 不入库；当前 wheel/sdist 不捆绑整个材料目录。
+网表中的既有绝对 include 需按本机 PDK 布局核对，检出源码不等于仿真环境已配置完成。
 
 ## 文档入口
 

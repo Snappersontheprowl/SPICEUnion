@@ -2,7 +2,7 @@
 
 ## 功能
 
-本目录存放依赖 Cadence Spectre、Spectre license、私有基线网表与 PDK 的真实工具测试。
+本目录存放依赖 Cadence Spectre、Spectre license、共享基线网表与本机 PDK 的真实工具测试。
 
 ## 本级模块职责
 
@@ -12,7 +12,7 @@
   断言解析状态（支持路径断言结构，已知边界断言当前状态）。
 - `spectre_real_result_test.cpp`：真实网表端到端——用真实 spectre 跑
   `AMP/dc/input.scs`，再用 libpsf 解析真实 dcOp.dc，断言 Vos / Idd 与
-  外部材料中的 `amp_dc` 校准 profile 一致（校准数据私有，不随仓库公开）。
+  `external/profiles/amp_dc` 中的校准 profile 一致。
   需要 `SPICEUNION_ENABLE_LIBPSF_READER`。
 - `spectre_external_env.hpp`：外部环境检查与材料路径共享 helper。
 
@@ -21,9 +21,9 @@
 - 基线网表与 PDK 统一来自 `SPICEUNION_SPECTRE_MATERIALS_DIR`（默认
   `<repo>`，可用 `-D` 显式指定，值为包含 `external/` 的上级目录）的 `external/netlist` 与
   `external/pdk`，路径由 CMake 编译宏注入，不在本目录硬编码机器路径。
-- 材料目录 `external/netlist` 下的网表均为项目所有者实测的合法仿真网表；这些材料
-  私有、不随本仓库分发。当前外部测试仅消费 `AMP/dc/input.scs`，其余电路网表可
-  作为后续契约测试材料扩展。
+- 材料目录 `external/netlist` 下的网表由本仓库跟踪，`external/pdk` 仅由本机提供，
+  不随仓库分发。真实网表端到端用例消费 `AMP/dc/input.scs`，能力矩阵还覆盖
+  下表中的其他电路/分析。
 - 基线网表内部以绝对路径 include PDK，跨机器需要等价材料布局。
 - 本机 `/dev/shm/pdk_cache` 已废弃，SPICEUnion 不再检查该路径。
 - 真实仿真产物写入 `<项目根>/local/runtime/spectre_<场景>/`，不使用内存盘

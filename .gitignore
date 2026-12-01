@@ -5,7 +5,10 @@ cmake-build-*/
 !/local/README.md
 /doc/resume/
 /doc/study_notes/
-/external/
+# Shared decks, profiles and documentation are versioned; PDK stays local.
+/external/pdk/
+__pycache__/
+*.py[cod]
 
 *.o
 *.a
