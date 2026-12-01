@@ -9,8 +9,8 @@
 - 理解某类工具链的背景信息
 - 保留外部实验项目中已经验证过、但不属于当前主线实现的材料
 
-本 README 和 `refer_projects/README.md` 由 SPICEUnion 跟踪；指定的第三方参考项目
-以固定提交的 Git 子模块管理。其余参考资料仍保留在本地、忽略 Git。
+本目录仅 README 由 SPICEUnion 跟踪，其余参考资料保留在本地、忽略 Git。
+第三方参考项目由同级 `../refer_projects/` 以固定提交的 Git 子模块管理。
 Spectre 本地实验与命令行资料由同级 `../spectre_try/` 维护，不属于本目录。
 
 如果你要修改当前主线功能，请优先看：
@@ -20,7 +20,5 @@ Spectre 本地实验与命令行资料由同级 `../spectre_try/` 维护，不�
 
 ## 当前参考入口
 
-- `refer_projects/`
-  - 第三方参考子模块集合，目前包含 `pyspectre/` 和 `skillbridge/`。
-  - 用于查阅设计思路、接口风格和实现对比，不作为当前项目的构建或运行依赖。
-  - 默认检出不要求初始化；按需初始化与固定版本更新见[本级说明](refer_projects/README.md)。
+- [第三方参考项目说明](../refer_projects/README.md)：固定版本子模块的可选初始化与更新约定。
+- 本地实验资料位于同级 `../spectre_try/`，不作为组件主线执行入口。

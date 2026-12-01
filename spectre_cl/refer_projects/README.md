@@ -22,7 +22,7 @@
 需要阅读参考源码时，在 SPICEUnion 根目录执行：
 
 ```bash
-git submodule update --init --recursive -- spectre_cl/reference/refer_projects/pyspectre spectre_cl/reference/refer_projects/skillbridge
+git submodule update --init --recursive -- spectre_cl/refer_projects/pyspectre spectre_cl/refer_projects/skillbridge
 git submodule status
 ```
 
@@ -35,9 +35,9 @@ git submodule status
 先确认子模块没有未提交改动，再选择经过审阅的上游提交：
 
 ```bash
-git -C spectre_cl/reference/refer_projects/pyspectre fetch origin
-git -C spectre_cl/reference/refer_projects/pyspectre checkout --detach <upstream-commit>
-git add spectre_cl/reference/refer_projects/pyspectre
+git -C spectre_cl/refer_projects/pyspectre fetch origin
+git -C spectre_cl/refer_projects/pyspectre checkout --detach <upstream-commit>
+git add spectre_cl/refer_projects/pyspectre
 ```
 
 随后按项目规则在父仓库提交 gitlink 变化，说明更新原因；另一子模块操作相同。

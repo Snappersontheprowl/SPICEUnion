@@ -57,6 +57,16 @@
 
 ## 归档
 
+- 第三方参考子模块提升至组件目录（2026-12-01）：refer_projects 经 git mv 提升为
+  `spectre_cl/refer_projects/`，与 spectre_try/reference 平级；旧目录移除，不留兼容链接。
+  `.gitmodules`、gitfile 和 core.worktree 已同步，子模块标识及 Git 对象存储位置不改；
+  pyspectre/skillbridge 固定提交和官方上游地址不变，96 个上游文件内容及权限未改。
+  初始化/更新命令、忽略规则、导航、维护约定与开发文档已同步；父仓库仍只记录 README
+  和两个 gitlink，不纳入展开源码。清单及 Git 登记备份位于
+  `local/archive/reference_submodules_relocation/20261201/`。
+  验证：本机主线 32/32、profile 32/32；未初始化子模块的干净副本主线 32/32、
+  profile 31 通过/1 跳过；官方 HTTPS 新路径初始化成功，7 份修改文档的 32 个相对链接、
+  代码块及 diff 空白检查通过。未运行真实仿真、未重建安装包、未推送父仓库或上游。
 - Spectre 实验参考区提升至组件目录（2026-12-01）：原参考区的 spectre_try 整体迁至
   `spectre_cl/spectre_try/`，与 `reference/` 平级，不留旧入口或兼容链接；新增整目录
   忽略规则，实验资料不入库。78 个文件全部保留，52 个文件内容不变，26 个文件仅做

@@ -9,7 +9,7 @@
 - 保留现有模块路径与对外契约。下游 `yield_opt` 依赖本目录，不因维护归属调整而改名。
 - 废弃资产统一放入 SPICEUnion 根 `old/`，默认只查看其 README；本组件的历史资产
   与运行产物分别迁至根 `old/`、`local/runtime/`，不再维护组件 `local/`。
-  `spectre_try/`、`reference/` 和历史运行快照默认不修改，除非任务明确要求。
+  `spectre_try/`、`reference/`、`refer_projects/` 和历史运行快照默认不修改，除非任务明确要求。
 - `spectre_try/` 是本地忽略的实验参考区，不是维护中的执行实现或正式测试入口；
   原始日志保持历史上下文，实验输出仍写入根 `local/runtime/spectre_try/`。
 
@@ -30,7 +30,7 @@ PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
 ## Git、任务与文档
 
 - 在 SPICEUnion 根目录提交，只包含任务相关文件；不得初始化或恢复组件独立 `.git`。
-  `reference/refer_projects/` 中已登记的第三方子模块是明确例外，由父仓库固定其 gitlink。
+  `refer_projects/` 中已登记的第三方子模块是明确例外，由父仓库固定其 gitlink。
 - PDK、运行产物、本地参考资料与旧 Git 备份不加入源码提交；第三方子模块只记录来源与
   固定提交，不自动执行上游代码，也不把展开的源码作为父仓库普通文件提交。
 - 重构前先在 SPICEUnion 根 `TODO` 写步骤；完成后当轮收口，并同步根与组件 README。

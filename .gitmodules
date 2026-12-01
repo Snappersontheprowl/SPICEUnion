@@ -1,6 +1,6 @@
 [submodule "reference-pyspectre"]
-	path = spectre_cl/reference/refer_projects/pyspectre
+	path = spectre_cl/refer_projects/pyspectre
 	url = https://github.com/augustunderground/pyspectre.git
 [submodule "reference-skillbridge"]
-	path = spectre_cl/reference/refer_projects/skillbridge
+	path = spectre_cl/refer_projects/skillbridge
 	url = https://github.com/unihd-cag/skillbridge.git

@@ -134,8 +134,8 @@ ParameterState batch
   optimizers, objectives, and yield-analysis algorithms remain downstream.
 
 Optional third-party reference projects are pinned as Git submodules under
-`spectre_cl/reference/refer_projects/`. They are not build/runtime dependencies;
-see the [reference guide](spectre_cl/reference/refer_projects/README.md) for
+`spectre_cl/refer_projects/`. They are not build/runtime dependencies;
+see the [reference guide](spectre_cl/refer_projects/README.md) for
 on-demand initialization and updates.
 
 ## Repository layout
@@ -466,4 +466,4 @@ CMake 配方是本项目为上游 libpsf 编写的构建配方，随本项目以
 
 第三方参考子模块 PySpectre（MIT）、skillbridge（LGPL-3.0）按各自上游 LICENSE 使用，
 不是 SPICEUnion 的构建/运行依赖，也不进入当前 Python 安装包。
-可选初始化与固定版本更新见[参考项目说明](spectre_cl/reference/refer_projects/README.md)。
+可选初始化与固定版本更新见[参考项目说明](spectre_cl/refer_projects/README.md)。
