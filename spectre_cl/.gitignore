@@ -1,5 +1,11 @@
-# Local history and reference copies are not maintained source.
-/reference/
+# Only reference navigation and explicitly registered submodules are versioned.
+/reference/*
+!/reference/README.md
+!/reference/refer_projects/
+/reference/refer_projects/*
+!/reference/refer_projects/README.md
+!/reference/refer_projects/pyspectre
+!/reference/refer_projects/skillbridge
 
 # Python bytecode caches
 __pycache__/

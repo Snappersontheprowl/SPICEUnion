@@ -133,6 +133,11 @@ ParameterState batch
 - circuit-specific recipes live in versioned `external/profiles/` or the caller;
   optimizers, objectives, and yield-analysis algorithms remain downstream.
 
+Optional third-party reference projects are pinned as Git submodules under
+`spectre_cl/reference/refer_projects/`. They are not build/runtime dependencies;
+see the [reference guide](spectre_cl/reference/refer_projects/README.md) for
+on-demand initialization and updates.
+
 ## Repository layout
 
 ```text
@@ -335,6 +340,8 @@ licenses:
 | pybind11 | optional Python bindings | MIT (fetched at build time) |
 | GoogleTest | test framework | BSD-3-Clause (fetched at build time) |
 | OrderedConcurrentPool | sibling dependency | MIT (see its `LICENSE`) |
+| PySpectre | optional reference-only submodule | MIT (see the pinned upstream `LICENSE`) |
+| skillbridge | optional reference-only submodule | LGPL-3.0 (see the pinned upstream `LICENSE`) |
 
 `third_party/libpsf/CMakeLists.txt` is this project's own CMake recipe for the
 upstream libpsf and is released under Apache-2.0.
@@ -456,3 +463,7 @@ ctest --preset default --output-on-failure
 libpsf（LGPL-3.0，构建期以源形式获取）、pybind11（MIT）、GoogleTest
 （BSD-3-Clause）、OrderedConcurrentPool（MIT）。`third_party/libpsf/` 下的
 CMake 配方是本项目为上游 libpsf 编写的构建配方，随本项目以 Apache-2.0 发布。
+
+第三方参考子模块 PySpectre（MIT）、skillbridge（LGPL-3.0）按各自上游 LICENSE 使用，
+不是 SPICEUnion 的构建/运行依赖，也不进入当前 Python 安装包。
+可选初始化与固定版本更新见[参考项目说明](spectre_cl/reference/refer_projects/README.md)。

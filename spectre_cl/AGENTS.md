@@ -27,8 +27,10 @@ PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
 
 ## Git、任务与文档
 
-- 在 SPICEUnion 根目录提交，只包含任务相关文件；不得初始化或恢复嵌套 `.git`。
-- 私有材料、运行产物、第三方参考副本与旧 Git 备份不加入源码提交。
+- 在 SPICEUnion 根目录提交，只包含任务相关文件；不得初始化或恢复组件独立 `.git`。
+  `reference/refer_projects/` 中已登记的第三方子模块是明确例外，由父仓库固定其 gitlink。
+- PDK、运行产物、本地参考资料与旧 Git 备份不加入源码提交；第三方子模块只记录来源与
+  固定提交，不自动执行上游代码，也不把展开的源码作为父仓库普通文件提交。
 - 重构前先在 SPICEUnion 根 `TODO` 写步骤；完成后当轮收口，并同步根与组件 README。
 - 未完成事项统一进入根 `TODO`，本目录不再维护独立任务清单。
 - 组件职责与下游契约在根 `doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md`
