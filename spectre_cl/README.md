@@ -39,7 +39,8 @@ VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vsco
 | `test/` | 主线与下游契约测试 | SPICEUnion 跟踪 |
 | `../external/` | 网表、profile 及材料测试 | 除 PDK 外由 SPICEUnion 跟踪 |
 | `../external/pdk/` | 本机 PDK 与工艺入口 | 本地保留，不入库 |
-| `spectre_try/` | Spectre 实验参考区、网表探索与命令行资料 | 本地保留，不入库 |
+| `spectre_try/` | Spectre 实验参考区与网表探索 | 本地保留，不入库 |
+| `docs/` | 本地实验指南、资产说明与命令行参考快照 | 本地保留，不入库 |
 | `refer_projects/` | 第三方参考项目，非构建或运行依赖 | 目录 README 与指定子模块入库 |
 | `../local/runtime/` | 全项目统一运行产物，包含迁出的组件结果 | 本地保留，不入库 |
 | `../old/` | 全项目废弃资产，包含迁出的组件历史材料 | 仅目录 README 入库 |
@@ -50,6 +51,7 @@ VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vsco
 固定提交，不复制源码到父仓库。可选初始化与更新见
 [第三方参考项目说明](refer_projects/README.md)。
 `spectre_try/` 与 `refer_projects/` 分别保存本地实验资产和固定版本的第三方参考项目；
+配套实验指南与命令行快照位于平级 `docs/`，不纳入当前源码分发；
 实验输出继续集中在根 `local/runtime/spectre_try/`，学习笔记位于根 `doc/study_notes/`。
 组件原有废弃资产已迁至根 `old/`，本组件内不再维护平行历史归档目录。
 原有运行产物已合并到根 `local/runtime/`，组件 `local/` 也已移除；历史快照中的
@@ -57,7 +59,7 @@ VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vsco
 
 职责契约和问题归档统一放入根 `doc/develop_doc/`，写作规范只维护根
 `doc/README_GUIDE.md`，组件主线不再维护独立文档树或 `TODO`；
-`spectre_try/` 内的本地实验说明不替代主文档与根任务入口。
+`docs/` 和 `spectre_try/` 内的本地参考说明不替代主文档与根任务入口。
 未完成事项统一进入根 `TODO`。
 提交在 SPICEUnion 根目录执行，不在本目录初始化新仓库。
 原独立 Git 历史保存在根 `local/archive/spectre_cl/20261125_160409/`，不随仓库分发。

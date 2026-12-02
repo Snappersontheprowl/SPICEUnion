@@ -1,5 +1,7 @@
 # Local experiment assets are not versioned.
 /spectre_try/
+# Local reference guides and raw command-line snapshots are not versioned.
+/docs/
 
 # Track reference navigation and registered gitlinks, not arbitrary local copies.
 /refer_projects/*
