@@ -31,6 +31,8 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: ${{ vars.ORDERED_POOL_REPOSITORY }}
+          # 与 CMakeLists.txt 的 SPICEUNION_ORDERED_POOL_GIT_TAG 同步升级。
+          ref: 80511bd9a9420fa72fdf2e0ee9b4bd3686b920e7
           path: OrderedConcurrentPool
 
       - name: Verify OrderedConcurrentPool checkout

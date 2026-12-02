@@ -17,6 +17,38 @@ on:
   workflow_dispatch:
 
 jobs:
+  python-spectre:
+    # 独立于 require-config，不需要 OCP、EDA、PDK 或参考子模块。
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    env:
+      PYTHONPATH: ${{ github.workspace }}/spectre_cl
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Checkout SPICEUnion
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install numerical test dependency
+        run: python -m pip install "numpy>=1.24,<3"
+
+      - name: Test Python Spectre component
+        run: python -m unittest discover -s spectre_cl/test -v
+
+      - name: Test repository profiles
+        if: ${{ !cancelled() }}
+        run: python -m unittest discover -s external/tests -v
+
   require-config:
     runs-on: ubuntu-latest
     steps:
@@ -53,6 +85,8 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: ${{ vars.ORDERED_POOL_REPOSITORY }}
+          # 与 CMakeLists.txt 的 SPICEUNION_ORDERED_POOL_GIT_TAG 同步升级。
+          ref: 80511bd9a9420fa72fdf2e0ee9b4bd3686b920e7
           path: OrderedConcurrentPool
 
       - name: Verify OrderedConcurrentPool checkout

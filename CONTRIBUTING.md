@@ -53,6 +53,7 @@ scripts/verify_all_presets.sh
 
 | 流水线 | 触发 | 跑什么 | 本地等价 |
 |---|---|---|---|
+| `ci-eda-free` · python-spectre | push / PR / 手动 | Python 3.10 / 3.12，分别运行 `spectre_cl/test` 与 `external/tests`；只需 NumPy，无 EDA/PDK，缺少 PDK 的原生表达式对照项明确 skip | 下方两条 unittest 命令 |
 | `ci-eda-free` · build-test | push / PR / 手动 | ubuntu-latest 上矩阵跑 `default` / `python` / `libpsf` / `python-libpsf-pic`（libpsf 现场构建 + ccache + JUnit artifact） | `scripts/verify_all_presets.sh`（不含 external） |
 | `ci-eda-free` · wheel-smoke | push / PR / 手动 | 单仓 `pip install .` + `import spiceunion` + `spiceunion doctor` 冒烟 | 干净 venv 中 `pip install .` |
 | `ci-pypi` · package-smoke | 手动 / 定时（周一 03:00 UTC） | 云 runner 安装**线上 PyPI 包**，跑契约/读取/示例与用户路径（真实仿真部分自动 skip） | `scripts/pypi_smoke.sh [版本]` |
@@ -63,6 +64,17 @@ scripts/verify_all_presets.sh
 
 要点：
 
+- Python Spectre/profile 的本地等价入口（先安装 `numpy>=1.24,<3`）：
+
+```bash
+PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test -v
+PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests -v
+```
+
+- `python-spectre` 不依赖 `require-config`、仓库 Variables、Secrets 或参考子模块；
+  它验证源码接入，不表示 Python Spectre 已进入发布包。
+- OCP checkout 固定到提交；升级时同步 `CMakeLists.txt` 中的
+  `SPICEUNION_ORDERED_POOL_GIT_TAG` 与 `ci-eda-free` / `ci-external` 的 checkout `ref`。
 - PR 只能触发**无 EDA 的云 CI**；`ci-external` 永不接 PR / fork 代码，真实仿真只在
   自托管 runner 上手动或定时执行（安全取舍）；
 - 想跳过本次 push 的 CI：把 `[skip ci]` 写进 commit message（例如
@@ -70,7 +82,8 @@ scripts/verify_all_presets.sh
 - 仓库配置只引用不写值：`ORDERED_POOL_REPOSITORY`（Variables）、
   `SPECTRE_MATERIALS_DIR` / `LIBPSF_INCLUDE_DIR` / `LIBPSF_LIBRARY`（Secrets，
   仅 `ci-external` 用）；
-- fork PR 暂不跑云 CI（`require-config` 依赖仓库 Variables），PR 请从仓库内分支发起；
+- fork PR 可以运行独立的 `python-spectre` 与 `wheel-smoke`；矩阵 `build-test` 仍依赖
+  `require-config` 的 `ORDERED_POOL_REPOSITORY`，缺少变量时该构建入口不会通过；
 - 发版流程：改版本三处（`CMakeLists.txt`、`src/core/version.cpp`、
   `pyproject.toml`）+ `CHANGELOG.md` → 先 `publish-testpypi` 试跑 → 打 `vX.Y.Z`
   tag 触发 `publish-pypi`；
