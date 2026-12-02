@@ -52,9 +52,6 @@
 
 ## 监控项
 
-- [ ] 本地 `spectre_cl/spectre_try/decks/` 的 15 份网表仍有 24 条 include 指向已迁出的
-      `spectre_cl/external/pdk/`，并非本次软链接引入。复跑前修正活跃输入；冻结输入须先
-      明确历史证据保留边界，不批量改归档快照。清单见本地 PDK 链接迁移归档。
 - [ ] 本轮 CI 基线配置推送后，验收 `ci-eda-free` 的 python-spectre 3.10/3.12、
       C++/binding 矩阵与 wheel-smoke；本地通过不等于远程已绿，自托管仍按既有门控触发。
 - [ ] 共享材料 `external/` 行为基线变化时，同步审视 SPICEUnion 当前事实文档与契约测试；
@@ -69,6 +66,8 @@
 
 ## 归档
 
+- 实验与学习笔记 PDK 旧路径修复（2026-12-02）：范围与验证见当前事实文档；原文件、
+  哈希/权限清单及复验脚本在 `local/archive/pdk_path_repair/20261202_102706/`。
 - PDK 副本切换为原安装目录软链接（2026-12-02）：入口、权限边界及验证见
   `doc/develop_doc/00_项目总览/01_当前事实状态.md`；14 个原文件、权限与 SHA-256 清单
   保存在 `local/archive/pdk_symlinks/20261202_101858/`，原安装内容/权限未改。
