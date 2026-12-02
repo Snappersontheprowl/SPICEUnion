@@ -66,6 +66,10 @@
 
 ## 归档
 
+- 命令行参考资料归入实验文档（2026-12-02）：现位于
+  `spectre_cl/spectre_try/docs/cli_reference/`，继续忽略 Git；三个文件内容/权限未改，
+  导航与 24 个文档链接校验通过。原导航、清单及验证结果见
+  `local/archive/cli_reference_docs/20261202/`；未改运行代码、未重跑测试或仿真。
 - 统一工作流契约草案（2026-12-02）：目标、现有差异、WF-01–WF-10 验收与迁移门槛见
   `doc/develop_doc/20_专题记录/09_统一工作流契约.md`；运行时行为与现有公开 API 未改。
 - CI 基线配置与本地验收（2026-12-02）：独立 Python Spectre/profile job、OCP 固定提交
