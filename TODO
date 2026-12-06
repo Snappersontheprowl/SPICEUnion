@@ -66,6 +66,9 @@
 
 ## 归档
 
+- BGR_TSMC18 命名同步与重新发布（2026-12-06）：当前来源与 48 项映射见电路 README；
+  原发布版及校验证据在 `local/archive/bgr_tsmc18_republish/20261206_105813/`，
+  两轮真实仿真在 `local/runtime/bgr_tsmc18/20261206_105813_instance_names/`。
 - BGR_TSMC18 初步纳入与真实仿真（2026-12-02）：来源、使用与验证见
   `external/netlist/BGR_TSMC18/README.md`；本机证据及脚本位于
   `local/archive/bgr_tsmc18_import/20261202_105426/`，产物位于
