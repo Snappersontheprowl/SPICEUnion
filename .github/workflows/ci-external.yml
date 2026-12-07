@@ -3,7 +3,7 @@
 # 运行前提（本机自托管 runner 机器）：
 #   - 注册 runner 并打 label：eda（仓库 Settings → Actions → Runners）
 #   - spectre 位于 PATH，license 可达
-#   - 材料目录含 external/netlist（源码提供）与 external/pdk（本地装配，不入库）
+#   - 材料来自私有子模块；本公开工作流停用真实材料 job，待迁至私有运行环境。
 #   - libpsf 已构建（本机 local/external/libpsf/install-pic 或等价路径）
 #
 # 前置配置（仓库 Secrets and variables → Actions → Secrets）：
@@ -22,6 +22,8 @@ on:
 
 jobs:
   external-libpsf:
+    # Public Actions logs must not contain private circuit inputs or simulation outputs.
+    if: github.event.repository.private == true
     runs-on: [self-hosted, linux, eda]
     steps:
       - name: Checkout SPICEUnion

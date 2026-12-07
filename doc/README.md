@@ -14,6 +14,8 @@
 
 [README_GUIDE.md](README_GUIDE.md) 是所有 README 的唯一写作参考；
 [develop_doc/README.md](develop_doc/README.md) 是开发文档地图与维护规范。
+[usage/private_materials.md](usage/private_materials.md) 说明可选私有材料子模块的权限、
+装配、双仓提交与公开 CI 边界；不需要材料权限即可构建通用核心。
 Python Spectre 的职责契约和已解决问题也在主开发文档中维护，不再保留组件文档副本。
 
 `resume/` 与 `study_notes/`（含 CI/CD 学习档案与 PDK 模型学习笔记）均为本地私有

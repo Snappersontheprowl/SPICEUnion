@@ -17,6 +17,17 @@ on:
   workflow_dispatch:
 
 jobs:
+  materials-boundary:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify public material boundary
+        run: python3 scripts/check_materials_boundary.py
+      - name: Test material boundary guard
+        run: python3 -m unittest discover -s scripts/tests -v
+
   python-spectre:
     # 独立于 require-config，不需要 OCP、EDA、PDK 或参考子模块。
     runs-on: ubuntu-latest
@@ -44,10 +55,6 @@ jobs:
 
       - name: Test Python Spectre component
         run: python -m unittest discover -s spectre_cl/test -v
-
-      - name: Test repository profiles
-        if: ${{ !cancelled() }}
-        run: python -m unittest discover -s external/tests -v
 
   require-config:
     runs-on: ubuntu-latest

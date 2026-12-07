@@ -1,0 +1,56 @@
+# 私有材料接入
+
+## 边界
+
+SPICEUnion 公开仓库维护通用核心、语言绑定、Python Spectre 执行组件及公开测试。
+根 `external/` 是独立 Private 仓库 `SPICEUnion-materials` 的可选子模块，维护真实电路输入、
+电路专属 profile、材料文档及测试。公开 Git 只记录子模块地址和固定提交，不提供其中内容。
+PDK 在材料仓库中也不入库，运行产物统一留在根 `local/runtime/`。
+私有材料不是当前 wheel/sdist 的一部分，也不是默认构建或公共 CI 的前置条件。
+
+## 获取与装配
+
+没有私有权限时直接克隆、构建公开仓库，不使用全量递归初始化。
+已有权限的维护者从 SPICEUnion 根目录按需执行：
+
+```bash
+git submodule update --init -- external
+```
+
+GitHub 私有仓库需要授权 SSH key 或其他凭据；公开主仓权限不会自动授予私有材料权限。
+子模块内不再维护主仓的副本，原有路径 `<SPICEUnion>/external/` 和
+`external.profiles.*` 保持不变。材料专属操作见初始化后的 `external/README.md`。
+`SPICEUNION_SPECTRE_MATERIALS_DIR` 指向包含 `external/` 的上级目录，通常为 SPICEUnion 根。
+
+## 日常提交
+
+分别管理两个仓库：先在 `external/` 提交材料，确认私有远程已包含该提交，再在公开主仓
+提交 `external` 版本指针。不使用 `git add -f external/<文件>` 把材料重新纳入主仓。
+切换主仓版本后，在确认本地材料已提交、无未保存改动时更新子模块，不能覆盖材料编辑。
+
+公开工作区启用本仓推送检查：
+
+```bash
+git config core.hooksPath .githooks
+python3 scripts/check_materials_boundary.py
+python3 -m unittest discover -s scripts/tests -v
+```
+
+门禁允许 `external` gitlink，拒绝主仓当前或待推送提交中的普通 `external/`、
+`spectre_cl/external/` 材料树；先删除文件再 push 不能绕过祖先检查。
+它是误操作防护，不是权限控制或完整敏感信息扫描；不要禁用门禁来推送私有历史。
+
+## CI 与真实验证
+
+- 公开 `ci-eda-free` 仅验证通用 Python 组件、材料边界与公开 C++/binding 测试，
+  不初始化私有子模块，不读取私有凭据或材料，不上传私有结果。
+- 电路 profile 回归在私有材料仓库运行，固定公开核心提交后验证。
+- 真实仿真预设依赖维护者提供的材料、工具和许可证，不要求公开材料。
+  公共仓库的 Actions 日志和 artifacts 不能承载私有网表、输出或指标；
+  `ci-external` 和 `ci-pypi` 的私有材料真实仿真 job 已停用，待迁至私有执行环境。
+- 初始化私有子模块不等于装好 PDK；需按材料仓库说明装配准确模型版本，不能替代授权核对。
+
+## 历史说明
+
+拆分前材料只存在于未推送本地提交。主仓未推送历史需移除这些路径后才能公开推送，
+已公开基点保持不变。原完整历史与材料快照留在忽略的本地备份，不建立可能误推的公开分支。

@@ -6,6 +6,8 @@
 本文介绍 C++ 核心及 `spiceunion` Python binding 的用户路径。项目还维护独立实现的
 [Python Spectre 组件](../../spectre_cl/README.md)，供 `yield_opt` 等下游通过源码接入；
 它不包含在当前 wheel/sdist 中，API 与失败语义也不等同于本文的 binding。
+具体电路配方来自可选私有材料子模块，权限、初始化及双仓提交见
+[私有材料接入](private_materials.md)；公开安装包不携带这些材料。
 
 ## 0. 一句话
 

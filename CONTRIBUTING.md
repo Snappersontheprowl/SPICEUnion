@@ -40,7 +40,7 @@ scripts/verify_all_presets.sh
 说明：
 
 - `external` / `external-libpsf` 预设需要你自己的 Spectre / Ngspice 许可与
-  本地 PDK 材料，**不是必须的**；网表与 profile 在 `external/` 中跟踪，
+  本地 PDK 材料，**不是必须的**；网表与 profile 在私有 `external/` 子模块中跟踪，
   `external/pdk/` 不入库，真实仿真前需检查 include 路径及本机工艺文件；
 - 验证数字等事实统一维护在 `00_项目总览/01_当前事实状态.md`，不要散写进
   README；
@@ -53,18 +53,19 @@ scripts/verify_all_presets.sh
 
 | 流水线 | 触发 | 跑什么 | 本地等价 |
 |---|---|---|---|
-| `ci-eda-free` · python-spectre | push / PR / 手动 | Python 3.10 / 3.12，分别运行 `spectre_cl/test` 与 `external/tests`；只需 NumPy，无 EDA/PDK，缺少 PDK 的原生表达式对照项明确 skip | 下方两条 unittest 命令 |
+| `ci-eda-free` · materials-boundary | push / PR / 手动 | 检查主仓材料边界及合成 Git 回归 | `python3 scripts/check_materials_boundary.py`；`python3 -m unittest discover -s scripts/tests -v` |
+| `ci-eda-free` · python-spectre | push / PR / 手动 | Python 3.10 / 3.12，仅运行 `spectre_cl/test`；只需 NumPy，无 EDA/PDK/私有材料 | 下方第一条 unittest 命令 |
 | `ci-eda-free` · build-test | push / PR / 手动 | ubuntu-latest 上矩阵跑 `default` / `python` / `libpsf` / `python-libpsf-pic`（libpsf 现场构建 + ccache + JUnit artifact） | `scripts/verify_all_presets.sh`（不含 external） |
 | `ci-eda-free` · wheel-smoke | push / PR / 手动 | 单仓 `pip install .` + `import spiceunion` + `spiceunion doctor` 冒烟 | 干净 venv 中 `pip install .` |
 | `ci-pypi` · package-smoke | 手动 / 定时（周一 03:00 UTC） | 云 runner 安装**线上 PyPI 包**，跑契约/读取/示例与用户路径（真实仿真部分自动 skip） | `scripts/pypi_smoke.sh [版本]` |
-| `ci-pypi` · package-external | 手动 / 定时（周一 03:00 UTC） | 自托管 runner（label `eda`）安装线上包并跑真实仿真使用路径（ngspice；Spectre 需材料 secrets） | `scripts/pypi_smoke.sh [版本] --with-external` |
-| `ci-external` | 仅手动 / 定时（周五 22:00 UTC） | 自托管 runner（label `eda`）跑 `external-libpsf`：真实 Spectre / Ngspice + libpsf | `cmake --preset external-libpsf` 三连（需自有许可/材料） |
+| `ci-pypi` · package-external | 已停用 | 避免公开日志泄露私有材料，待迁入私有 CI | 本地仍可 `scripts/pypi_smoke.sh [版本] --with-external` |
+| `ci-external` | 真实材料 job 已停用 | 避免公开日志/artifact 暴露材料，待迁入私有 CI | 本地仍可 `cmake --preset external-libpsf` 三连（需自有许可/材料） |
 | `publish-testpypi` | 手动 | 构建 sdist + manylinux wheel 上传 TestPyPI | 无（近似：`pip install .` 冒烟） |
 | `publish-pypi` | 打 `v*` tag | 构建并发布到 PyPI（trusted publishing） | 先用 `publish-testpypi` 试跑 |
 
 要点：
 
-- Python Spectre/profile 的本地等价入口（先安装 `numpy>=1.24,<3`）：
+- Python Spectre 的本地入口，以及初始化私有材料后的 profile 入口（先安装 `numpy>=1.24,<3`）：
 
 ```bash
 PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test -v
@@ -73,6 +74,8 @@ PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests -v
 
 - `python-spectre` 不依赖 `require-config`、仓库 Variables、Secrets 或参考子模块；
   它验证源码接入，不表示 Python Spectre 已进入发布包。
+- 私有材料的 `ci-profiles` 在独立 Private 仓库运行；材料接入、双仓提交与推送门禁见
+  [私有材料接入](doc/usage/private_materials.md)，公开 CI 不克隆私有材料。
 - OCP checkout 固定到提交；升级时同步 `CMakeLists.txt` 中的
   `SPICEUNION_ORDERED_POOL_GIT_TAG` 与 `ci-eda-free` / `ci-external` 的 checkout `ref`。
 - PR 只能触发**无 EDA 的云 CI**；`ci-external` 永不接 PR / fork 代码，真实仿真只在

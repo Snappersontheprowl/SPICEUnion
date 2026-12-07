@@ -7,8 +7,7 @@ cmake-build-*/
 !/old/README.md
 /doc/resume/
 /doc/study_notes/
-# Shared decks, profiles and documentation are versioned; PDK stays local.
-/external/pdk/
+# external/ is an optional private submodule; its own ignore rules protect PDK data.
 __pycache__/
 *.py[cod]
 

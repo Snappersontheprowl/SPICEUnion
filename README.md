@@ -130,7 +130,7 @@ ParameterState batch
   worker isolation, PSF readers, metric primitives, and profile loading;
 - maintained and versioned with SPICEUnion, preserving existing downstream
   imports and call contracts;
-- circuit-specific recipes live in versioned `external/profiles/` or the caller;
+- circuit-specific recipes live in the optional private `external/profiles/` submodule or the caller;
   optimizers, objectives, and yield-analysis algorithms remain downstream.
 
 Optional third-party reference projects are pinned as Git submodules under
@@ -150,7 +150,7 @@ src/parse/       ResultIR helpers and optional libpsf backend
 src/toolchain/   simulator discovery / version probing
 bindings/python/ optional pybind11 bindings
 spectre_cl/      maintained Python Spectre execution component (source checkout only)
-external/        shared netlists / profiles / tests / docs (PDK excluded from Git)
+external/        optional private materials submodule (PDK stays local)
 tests/           GoogleTest suites and fixtures
 doc/             end-user guide + internal development docs (Simplified Chinese mostly)
 local/           local run outputs / external build products (not versioned)
@@ -200,12 +200,15 @@ If the pool repository lives elsewhere, pass
 
 External-simulation presets are **opt-in**: they require your own licensed
 simulator and locally supplied PDK files. Shared netlists, profiles, tests, and
-documentation are versioned under `external/`; `external/pdk/` is excluded from
-Git. The whole `external/` tree remains excluded from current release packages.
+documentation are independently versioned in the private `external/` submodule;
+the public repository records only its URL and pinned commit. PDK stays local.
+The whole `external/` tree remains excluded from current release packages.
 
 本地 Spectre 材料位于 `<SPICEUnion>/external/`，包含 `netlist/`、`pdk/`、
-`profiles/` 与 `tests/`。除 `pdk/` 外均由本仓库跟踪；`pdk/` 的全部内容仅在本地保留，
-Python 缓存与运行产物仍忽略。Git 跟踪不改变发布范围，当前 wheel/sdist 仍不包含 `external/`。
+`profiles/` 与 `tests/`，由独立 Private 仓库作为可选子模块维护，公开主仓只跟踪版本指针。
+PDK、缓存和运行产物仍仅本地保留，当前 wheel/sdist 不包含 `external/`。
+公开构建和公共 CI 不需要私有材料；有权限的维护者按
+[私有材料接入](doc/usage/private_materials.md) 初始化，不使用全量递归克隆获取私有依赖。
 `spectre_cl/` 是由 SPICEUnion 统一维护、提交的 Python Spectre 执行组件，
 不再拥有独立 `.git`。其源码、测试和维护文档由本仓库跟踪；原有模块路径与
 `GenericEvaluator` 等 API 保持不变，供 `yield_opt` 等下游继续直接使用。
@@ -223,7 +226,7 @@ cmake --preset external -DSPICEUNION_SPECTRE_MATERIALS_DIR="$PWD"
 安装包模式的真实 Spectre 冒烟使用同名环境变量；自托管 CI 的
 `SPECTRE_MATERIALS_DIR` secret 应指向 runner 实际可访问的材料绝对路径。
 
-Python profile 测试从 SPICEUnion 根目录运行：
+初始化私有材料后，Python profile 测试从 SPICEUnion 根目录运行：
 
 ```bash
 PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
@@ -420,7 +423,7 @@ ctest --preset default --output-on-failure
 预设一览：`default`（无外部 EDA）、`external`（真实外部仿真）、`libpsf`、
 `external-libpsf`（真实网表端到端）、`python`、`python-libpsf-pic`。真实仿真
 预设需要你自己的 simulator 许可与本地 PDK。根 `external/` 的网表、profile、测试和
-文档随源码管理，`external/pdk/` 不入库；当前 wheel/sdist 不捆绑整个材料目录。
+文档由可选私有子模块管理，公开仓库只记录版本指针；PDK 不入库，wheel/sdist 不捆绑材料。
 网表中的既有绝对 include 需按本机 PDK 布局核对，检出源码不等于仿真环境已配置完成。
 
 ## 文档入口

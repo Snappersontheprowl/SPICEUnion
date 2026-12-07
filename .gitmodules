@@ -4,3 +4,6 @@
 [submodule "reference-skillbridge"]
 	path = spectre_cl/refer_projects/skillbridge
 	url = https://github.com/unihd-cag/skillbridge.git
+[submodule "external"]
+	path = external
+	url = git@github.com:Snappersontheprowl/SPICEUnion-materials.git

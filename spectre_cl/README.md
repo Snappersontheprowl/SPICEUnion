@@ -37,7 +37,7 @@ VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vsco
 | --- | --- | --- |
 | `src/spectre_interactive/` | 维护中的 Python 实现 | SPICEUnion 跟踪 |
 | `test/` | 主线与下游契约测试 | SPICEUnion 跟踪 |
-| `../external/` | 网表、profile 及材料测试 | 除 PDK 外由 SPICEUnion 跟踪 |
+| `../external/` | 网表、profile 及材料测试 | 独立私有子模块，主仓只记录指针 |
 | `../external/pdk/` | 本机 PDK 与工艺入口 | 本地保留，不入库 |
 | `spectre_try/` | Spectre 实验参考区与网表探索 | 本地保留，不入库 |
 | `docs/` | 本地实验指南、资产说明与命令行参考快照 | 本地保留，不入库 |
@@ -90,7 +90,7 @@ PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
 python external/netlist/BGR_AMP/sweep_design.py --help
 ```
 
-第二条可直接使用源码中的 profile 和测试；仅原生工艺表达式对照用例需要本机 PDK，
+第二条需要有权限并已初始化私有 `external/` 子模块；仅原生工艺表达式对照用例需要本机 PDK，
 缺失时跳过。第三条仅查看帮助不启动仿真，实际扫描需要本机 PDK 和 Spectre。
 修改执行器时优先回归 `test_spectre_daemon.py`、`test_workspace_lifecycle.py`、
 `test_yield_opt_contract.py`；真实仿真再核对根 `external/pdk/`。

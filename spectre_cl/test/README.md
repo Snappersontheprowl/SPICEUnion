@@ -7,8 +7,9 @@
 PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test
 ```
 
-`ci-eda-free` 的独立 `python-spectre` job 在 Python 3.10 / 3.12 上运行本目录和
-`external/tests/`，仅安装 NumPy，不需要真实仿真器、PDK、OCP 或参考子模块。
+`ci-eda-free` 的独立 `python-spectre` job 在 Python 3.10 / 3.12 上仅运行本目录，
+只安装 NumPy，不需要真实仿真器、PDK、OCP 或任何子模块。
+`external/tests/` 由私有材料仓库独立验证，不在公开 CI 中运行。
 
 当前测试只保留 canonical 主线相关入口：
 

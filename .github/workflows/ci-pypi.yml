@@ -45,6 +45,8 @@ jobs:
         run: scripts/pypi_smoke.sh ${{ inputs.version }}
 
   package-external:
+    # Disabled in the public repository until real-material runs move to private CI.
+    if: github.event.repository.private == true
     name: package-external (self-hosted, real sim)
     runs-on: [self-hosted, linux, eda]
     env:

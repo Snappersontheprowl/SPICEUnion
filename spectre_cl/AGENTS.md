@@ -5,7 +5,8 @@
 ## 范围
 
 - 维护中的实现仅位于 `src/spectre_interactive/`，主线测试位于 `test/`。
-- 共享网表、PDK、用户层 profile 和材料测试位于父目录 `external/`。
+- 共享网表、PDK、用户层 profile 和材料测试位于父目录的可选私有子模块 `external/`，
+  材料内容不由公开主仓跟踪；profile 回归只在私有材料已装配时运行。
 - 保留现有模块路径与对外契约。下游 `yield_opt` 依赖本目录，不因维护归属调整而改名。
 - 废弃资产统一放入 SPICEUnion 根 `old/`，默认只查看其 README；本组件的历史资产
   与运行产物分别迁至根 `old/`、`local/runtime/`，不再维护组件 `local/`。

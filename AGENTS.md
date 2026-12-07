@@ -20,6 +20,10 @@ SPICEUnion 是面向电路仿真自动化的执行、结果读取与通用指标
 
 - 代码发生修改后，需及时进行本地 `git commit`。
 - 不得擅自回滚或覆盖用户已有未授权变更。
+- `external/` 是可选 Private 材料子模块，材料在其独立仓库提交；主仓只记录 gitlink，
+  不提交材料正文、PDK 或运行结果。先确认私有远程包含材料提交，再更新主仓指针。
+- 公开推送前运行 `python3 scripts/check_materials_boundary.py`，本机启用
+  `git config core.hooksPath .githooks` 检查待推送祖先；不得绕过门禁上传旧材料历史。
 
 ## 重构与代码调整权限
 
