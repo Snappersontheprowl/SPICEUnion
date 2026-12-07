@@ -198,8 +198,8 @@ If the pool repository lives elsewhere, pass
 | `python-libpsf-pic` | Python bindings + libpsf (PIC static link) |
 
 External-simulation presets are **opt-in**: they require your own licensed
-simulator and locally supplied PDK files. Shared netlists, profiles, tests, and
-documentation are independently versioned in the private `external/` submodule;
+simulator and locally supplied PDK files. Shared netlists, profiles, reproducible
+experiments, tests, and documentation are independently versioned in the private `external/` submodule;
 the public repository records only its URL and pinned commit. PDK stays local.
 The whole `external/` tree remains excluded from current release packages.
 

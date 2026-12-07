@@ -4,9 +4,12 @@
 
 SPICEUnion 公开仓库维护通用核心、语言绑定、Python Spectre 执行组件及公开测试。
 根 `external/` 是独立 Private 仓库 `SPICEUnion-materials` 的可选子模块，维护真实电路输入、
-电路专属 profile、材料文档及测试。公开 Git 只记录子模块地址和固定提交，不提供其中内容。
+电路专属 profile、可复现实验、材料文档及测试。公开 Git 只记录子模块地址和固定提交，不提供其中内容。
 PDK 在材料仓库中也不入库，运行产物统一留在根 `local/runtime/`。
 私有材料不是当前 wheel/sdist 的一部分，也不是默认构建或公共 CI 的前置条件。
+实验材料位于 `external/simulation_experiments/`，与正式 `netlist/`、`profiles/` 分层管理。
+它们在私有仓库入库不表示成为稳定用户接口；实验输出继续使用根
+`local/runtime/spectre_try/`，不在公开仓库或材料仓库提交原始运行产物。
 
 ## 获取与装配
 

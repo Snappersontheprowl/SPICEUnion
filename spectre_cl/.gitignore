@@ -1,5 +1,3 @@
-# Local experiment assets are not versioned.
-/spectre_try/
 # Local reference guides and raw command-line snapshots are not versioned.
 /docs/
 

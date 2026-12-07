@@ -99,7 +99,7 @@ ctest --preset default --output-on-failure
 
 预设一览：`default`（无外部 EDA）、`external`（真实外部仿真）、`libpsf`、
 `external-libpsf`（真实网表端到端）、`python`、`python-libpsf-pic`。真实仿真
-预设需要你自己的 simulator 许可与本地 PDK。根 `external/` 的网表、profile、测试和
+预设需要你自己的 simulator 许可与本地 PDK。根 `external/` 的网表、profile、可复现实验、测试和
 文档由可选私有子模块管理，公开仓库只记录版本指针；PDK 不入库，wheel/sdist 不捆绑材料。
 网表中的既有绝对 include 需按本机 PDK 布局核对，检出源码不等于仿真环境已配置完成。
 公开构建与公共 CI 不要求私有材料，有权限的维护者按

@@ -2,6 +2,12 @@
 
 ## 当前活跃待办
 
+### 实验材料发布收尾
+
+- [ ] 私有材料提交 `1732a7b` 获准并推送至 SPICEUnion-materials 后，确认远程可获取，
+      再更新并提交主仓 external gitlink；本轮仅完成本地迁移与提交，不推送任何远程。
+      主仓暂保留已发布的 `4f9b22a` 指针，git status 中 external 的新提交属于此待办。
+
 ### 私有材料 CI 收尾
 
 - [ ] 主仓清理后的核心提交获准推送后，在 SPICEUnion-materials 配置 Actions Variable
@@ -38,6 +44,10 @@
 
 ## 暂缓池
 
+- [ ] 仿真实验后续探索：按需扩展参数/输出对象、AC/TRAN 与新工艺最小入口；
+      推进输入等效定义、灵敏度排序/分组/可视化及 GUI 证据对照，必要时研究有限差分或
+      实例级扰动。具体实验与已有结论以私有 `external/simulation_experiments/experiments/registry.yaml`
+      及对应 SUMMARY 为准，先补最小证据再提炼正式材料，不建立平行任务清单。
 - [ ] **方案二：仿真器原生测量直出**（Ngspice `.meas` / Spectre `measure`、
       `mdl*`；设计见 `doc/develop_doc/20_专题记录/06_产物生命周期与指标提取设计.md`
       第 4 节）。它是独立的产物生成方式改造，不属于方案一；启动前需另立实现设计。
@@ -75,6 +85,15 @@
 
 ## 归档
 
+- 仿真实验材料迁入私有仓库（2026-12-07）：现入口为
+  `external/simulation_experiments/README.md`，不留旧输入目录或兼容链接。
+  实验输入、脚本、索引和结论进入私有 Git，PDK 与缓存不提交，结果仍在根
+  `local/runtime/spectre_try/`。有效后续方向进入暂缓池，不保留实验独立 TODO。
+  验证：Python 主线 32 项、材料测试 40 项通过；干净无 PDK 快照 39 通过/1 跳过；
+  边界测试 7 项、53 个索引资产引用、26 条 include、113 个文档链接及 3 个锚点通过。
+  19 份 deck 仅调整目录引用，电路参数不变；未运行真实仿真、未修改下游或推送远程。
+  原目录、73 个文件哈希/权限清单及干净验证快照见
+  `local/archive/simulation_experiments_migration/20261207/`。
 - 私有材料仓库拆分（2026-12-07）：external 已成为独立 Private 仓库的可选子模块，
   接入与双仓提交见 `doc/usage/private_materials.md`。原历史 bundle、材料快照、
   文件校验和未推送历史清理映射见 `local/archive/private_materials_split/20261207_214234/`。

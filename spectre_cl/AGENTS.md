@@ -10,8 +10,9 @@
 - 保留现有模块路径与对外契约。下游 `yield_opt` 依赖本目录，不因维护归属调整而改名。
 - 废弃资产统一放入 SPICEUnion 根 `old/`，默认只查看其 README；本组件的历史资产
   与运行产物分别迁至根 `old/`、`local/runtime/`，不再维护组件 `local/`。
-  `docs/`、`spectre_try/`、`refer_projects/` 和历史运行快照默认不修改，除非任务明确要求。
-- `spectre_try/` 是本地忽略的实验参考区，不是维护中的执行实现或正式测试入口；
+  `docs/`、`refer_projects/` 和历史运行快照默认不修改，除非任务明确要求。
+- Spectre 实验材料位于根私有子模块 `external/simulation_experiments/`，由材料仓库跟踪，
+  不在本组件内维护平行实验区；不是通用执行实现或正式 profile 入口。
   原始日志保持历史上下文，实验输出仍写入根 `local/runtime/spectre_try/`。
 - `docs/` 保存本地实验指南和命令行参考快照，整体忽略 Git，不替代根开发文档。
 
