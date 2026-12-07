@@ -66,11 +66,15 @@
 
 ## 归档
 
+- 带隙来源库路径及材料命名同步（2026-12-07）：现入口为
+  `external/netlist/BGR_LDO_CURRENT_MIRROR/README.md`；旧输入与核对记录见
+  `local/archive/bgr_source_sync/20261207_211543/`，新运行见
+  `local/runtime/bgr_ldo_current_mirror/20261207_211543_source_sync/`。
 - BGR_TSMC18 命名同步与重新发布（2026-12-06）：当前来源与 48 项映射见电路 README；
   原发布版及校验证据在 `local/archive/bgr_tsmc18_republish/20261206_105813/`，
   两轮真实仿真在 `local/runtime/bgr_tsmc18/20261206_105813_instance_names/`。
 - BGR_TSMC18 初步纳入与真实仿真（2026-12-02）：来源、使用与验证见
-  `external/netlist/BGR_TSMC18/README.md`；本机证据及脚本位于
+  `external/netlist/BGR_LDO_CURRENT_MIRROR/README.md`；本机证据及脚本位于
   `local/archive/bgr_tsmc18_import/20261202_105426/`，产物位于
   `local/runtime/bgr_tsmc18/20261202_105426_import/`。
 - 实验与学习笔记 PDK 旧路径修复（2026-12-02）：范围与验证见当前事实文档；原文件、
