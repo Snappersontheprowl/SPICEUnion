@@ -10,9 +10,6 @@
     "--header-insertion=iwyu"
   ],
   "editor.formatOnSave": false,
-  "markdown.styles": [
-    ".vscode/markdown-preview.css"
-  ],
   "[cpp]": {
     "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd"
   },
