@@ -1,0 +1,12 @@
+.su-doc-key,
+.su-doc-key strong {
+  color: #c62828 !important;
+  font-weight: 700 !important;
+}
+
+.vscode-dark .su-doc-key,
+.vscode-dark .su-doc-key strong,
+.vscode-high-contrast .su-doc-key,
+.vscode-high-contrast .su-doc-key strong {
+  color: #ff7070 !important;
+}

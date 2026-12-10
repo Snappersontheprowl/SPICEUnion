@@ -81,6 +81,15 @@
 
 同一类文件应保持命名节奏一致，不使用 `new`、`final`、`tmp`、`test2`、`v2` 这类阶段性词。
 
+## 预览强调样式
+
+共享工作区的 `.vscode/settings.json` 通过 `markdown.styles` 加载
+[Markdown 预览样式](../.vscode/markdown-preview.css)。以仓库根目录打开 VSCode，
+使用 `<span class="su-doc-key">**核心指标**</span>` 可在 Markdown 预览中显示红色加粗；
+样式只作用于该标记，深色与浅色主题分别设置颜色，不更改其他正文或代码。
+加粗使用标准 Markdown，不依赖内联 `style`。其他渲染器若不加载该工作区样式，
+不保证显示红色；普通源码编辑区也不等于渲染预览。不需要降低 Markdown 预览安全级别。
+
 ## 可选结构
 
 以下小节仅在当前目录确实需要时使用。
