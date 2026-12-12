@@ -1,7 +1,8 @@
 # 灵敏度计算原语
 
-本目录维护两条求导路径共用的标量计算，不依赖 Spectre 进程、PDK、具体电路或 yield_opt。
-当前不是完整的“固定网表 + 性能/Jacobian”评估服务，也不自动发现网表参数或求导支持范围。
+本目录维护两条求导路径共用的标量计算与显式方向Jacobian调度，不依赖具体电路或 yield_opt。
+`SensitivityEvaluator`委托注入的性能/原生回调执行物理求解，不自动发现参数、准备PDK模型、
+管理常驻会话或推断求导支持范围；当前仍不是完整的固定网表评估服务。
 
 ## 模块与命名
 
@@ -10,6 +11,7 @@
 | `finite_difference.py` | 中心差分、一阶和二阶前向差分的差商，支持实数/复数响应 |
 | `native_chain.py` | 原生偏导与显式参数映射的链式组合，保留直接项和缺失项 |
 | `metric_derivatives.py` | 固定端点斜率、归一化比值、复响应 dB/局部相位的导数规则 |
+| `evaluator.py` | 注入物理回调、完整状态中央差分调度、显式参数方向拉回及逐字段完整性状态 |
 | `_numeric.py` | 内部有限标量与步长校验、稳定求和 |
 
 模块按计算职责命名。差分 stencil 是一种求导路径的数值配置，不作为额外 provider；
@@ -42,6 +44,35 @@
 对照实验和可用性门控仍在材料仓库。公开组件不反向导入实验脚本或私有 profile。
 历史手动补项仅是材料中的复现实验，不是这里的第三种正式求导方式。
 模型动态准备、完整工艺梯度、interactive 连续状态验收及下游统一调用仍是后续工作。
+
+## 显式Jacobian入口
+
+```python
+from src.spectre_interactive.sensitivity.evaluator import SensitivityEvaluator
+
+evaluator = SensitivityEvaluator(performance=performance_callback, native=native_callback)
+result = evaluator.evaluate(
+    state={"m1_w": 20e-6, "m2_w": 20e-6},
+    directions={"input_pair_w": {"m1_w": 1.0, "m2_w": 1.0}},
+    metrics=["output_voltage"],
+    method="finite_difference",
+    steps={"input_pair_w": 20e-9},
+)
+```
+
+- `performance(state)`接收每个中心/探针的完整物理状态，返回同口径性能字典。
+  中央差分结果是 `(f(x+h)-f(x-h))/(2h)`，原响应只保留在metadata，不冒充导数。
+- `native(state, parameters, metrics)`返回物理坐标的 `JacobianResult`；调度器按给定
+  `dq/dcoordinate` 系数组合，包括多管共享坐标，不做概率、标准差或训练归一化。
+  `method="native_chain"`不接收差分步长，不自动补项或切换成差分。
+- 返回 `values[metric]`、`jacobian[metric][coordinate]`、`status[metric][coordinate]`。
+  非 `complete` 的导数字段必须为 `None`；`complete`只表示回调报告链完整，不是准确性背书。
+  指标缺失、求导不支持和链缺项分别由状态表达。未知方法、轴不一致、非有限值、无效步长拒收。
+- 调用方负责合法域、测量窗口与模型/bin约束，不能裁剪差分探针后仍沿用原步长。
+  回调异常直接传播，不虚构执行成功，不输出假零。
+
+下游的可选试验适配只负责配置/坐标/指标映射，不替换其已有训练、扰动响应或beta接口。
+材料中的动态模型回调仍属实验路径，不作为公开组件的反向依赖。
 
 ## 验证
 
