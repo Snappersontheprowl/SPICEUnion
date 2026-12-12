@@ -127,6 +127,12 @@ OrderedConcurrentPool；也不输出 C++ ResultIR。其结果和失败语义不�
 实验原生灵敏度和链式模型映射尚未纳入正式接口；后续需明确梯度坐标、单位、完整性及
 无效原因，再由 yield_opt 显式适配自由变量/概率坐标，不能把未完成项填零。
 
+通用差分商、原生偏导链和指标导数已提炼到
+[sensitivity 子包](../../../spectre_cl/src/spectre_interactive/sensitivity/README.md)，私有实验复用它们，
+公开实现不反向依赖实验。该次整理不改 PhysicalEvaluator、不迁移下游，不表示任意参数状态
+下的固定模型模板或原生 Jacobian 已就绪。链缺项返回 `value=None` 并保留诊断和输入名；
+输入齐全不等于导数准确性已验收。PDK 解析、模型准备及科学验收仍由材料专题负责。
+
 ## 6. 推荐接入与验证
 
 先确认网表可独立仿真、include 和 PDK 可访问、参数名有效；再由 adapter 构造

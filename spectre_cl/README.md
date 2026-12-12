@@ -16,6 +16,7 @@ VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vsco
 - PSFASCII / libpsf reader：通用结果读取。
 - `metric_primitives` / `task_library`：数学指标原语与结果读取 helper。
 - `profile_runner`：加载共享材料中的电路级 profile。
+- `sensitivity/`：差分求导与原生偏导链式组合、通用指标导数原语；不包含电路模型装配。
 
 电路业务指标放在 SPICEUnion 根 `external/profiles/`；算法、优化策略与实验决策
 属于 `yield_opt` 等调用方。本组件并非 `bindings/python/` 的 pybind11 binding，

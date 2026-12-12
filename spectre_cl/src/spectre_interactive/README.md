@@ -16,7 +16,7 @@
 
 - 状态：`canonical_only`
 - 当前主实现位置：`src/spectre_interactive/`
-- 当前主模块保持 flat package，不移动文件；逻辑上分为三组：
+- 既有执行/读取模块保持原路径；通用灵敏度计算进入独立子包：
 
 Runtime / execution：
 
@@ -36,6 +36,15 @@ Result readers / primitives：
 Profile loading：
 
 - `profile_runner.py`
+
+Sensitivity calculations：
+
+- `sensitivity/finite_difference.py`
+- `sensitivity/native_chain.py`
+- `sensitivity/metric_derivatives.py`
+
+差商、原生链和指标导数的字段及缺失语义见[灵敏度计算说明](sensitivity/README.md)。
+它们不直接启动仿真，也不等同于完整的性能/Jacobian 评估入口。
 
 后续新的 Python 实现应优先进入本目录，不再向历史目录或参考目录扩散。
 
@@ -61,7 +70,7 @@ Profile loading：
 
 ## 模块概览
 
-当前仍采用 flat package 布局，避免打断既有 import 路径；下面按逻辑边界说明模块。
+既有模块不因新增求导计算而迁移或更名；下面按逻辑边界说明模块。
 
 ### Runtime / execution
 
