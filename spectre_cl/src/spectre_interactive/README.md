@@ -21,6 +21,7 @@
 Runtime / execution：
 
 - `generic_evaluator.py`
+- `physical_evaluator.py`
 - `daemon_pool.py`
 - `spectre_daemon.py`
 
@@ -28,6 +29,7 @@ Result readers / primitives：
 
 - `psf_ascii_reader.py`
 - `libpsf_reader.py`
+- `operating_point.py`
 - `metric_primitives.py`
 - `task_library.py`
 
@@ -67,7 +69,7 @@ Profile loading：
 
 ### `generic_evaluator.py`
 
-对外推荐入口。
+接收任意解析回调的底层执行入口；结构化物理评估使用 `PhysicalEvaluator`。
 
 `GenericEvaluator` 负责：
 
@@ -76,7 +78,7 @@ Profile loading：
 - 把结果目录交给上游传入的 `parse_func(work_dir)`
 - 返回与输入顺序一一对应的结果列表
 
-这是当前最稳定的接入面。
+其任意回调结果和 `None` 失败语义保持独立，不等同于结构化物理结果。
 
 ### `daemon_pool.py`
 
@@ -206,6 +208,47 @@ worker/run 目录交给该 profile。具体指标仍由 `external/profiles/` 承
 例如 `bgr_amp_all` 支持 `metric_names=["PM_deg", "GM_dB"]`；可用选项由各 profile
 声明，不支持的选项会报错。BGR 的指标依赖和单项结果用法见
 [profile 说明](../../../external/profiles/bgr_amp_all/README.md)。
+
+## 结构化物理评估
+
+`physical_evaluator.py` 的 `PhysicalEvaluator` 复用 `GenericEvaluator`、现有 worker 池和
+清理机制，不另建并行调度。物理参数状态必须为有限实数值字典，返回列表与输入等长同序，
+不舍入、缓存或去重。解析回调返回字典，若含 `status`，成功值须为 `success`。
+
+```python
+from src.spectre_interactive.physical_evaluator import PhysicalEvaluator
+
+evaluator = PhysicalEvaluator(netlist_path="path/to/input.scs", num_workers=1)
+try:
+    results = evaluator.run(
+        states, parse_func, operating_point_devices=["I0.M0"]
+    )
+finally:
+    evaluator.cleanup()
+```
+
+`states` 和 `parse_func` 由调用方提供，参数与器件名须对应实际网表。
+每项 `PhysicalEvaluation` 包含：
+
+| 字段 | 约定 |
+| --- | --- |
+| `execution_status` | `success` 表示底层调用了结果回调；`result_unavailable` 表示底层返回空结果，不能据此区分求解器、传输或收集故障 |
+| `payload` / `parse_status` / `parse_error` | 原始解析字典与解析状态 `not_run/success/failed`；已返回的失败字典仍保留 |
+| `operating_points` / `operating_point_status` / `operating_point_error` | 可选工作点及独立状态 `not_requested/success/missing`，性能解析失败仍尝试读取工作点 |
+| `execution_error` | 执行结果缺失的诊断，不虚构底层没有提供的求解器错误 |
+
+执行成功不是数值质量认证。可空辅助字段、signed 指标、曲线及证据字段原样保留；
+必需指标、有限性、规格通过与否由调用方检查。解析异常不覆盖独立的工作点结果，反之亦然。
+批次长度/类型违反契约时直接报错；构造、清理等生命周期异常仍抛出。
+
+`operating_point.py` 读取 `dcOpInfo.info` 的 PSFASCII STRUCT，按显式器件名提取 MOS
+工作点。要求完整 TYPE/VALUE/END、字段数匹配、必需 `region/vds/vdsat` 有限且区域码
+为整数，拒绝重复 schema/字段/器件和缺失器件；可选非有限诊断字段省略。
+它不规定允许的区域码，也不判断电路是否合格。
+
+`get_stats_snapshot()` 的 `batch_calls/state_attempts` 记录非空批次和提交状态尝试数，
+不是 Spectre 进程启动数、模型编译次数或内部 analysis 数。空批次不执行、不计数。
+本入口尚不提供 Jacobian，也不装配实验性的 PDK 模型或隐式进行差分。
 
 ## `GenericEvaluator` API 与示例
 
@@ -409,7 +452,8 @@ value 结构形如：
 - 仿真输出明确的 `ERROR`/`FATAL` 或 `Error found by spectre` 时立即结束该 worker
   并返回失败，避免继续等待成功标志或解析上一次的结果；下一任务重新启动 worker
 - 传输异常时会尝试重启 daemon
-- 单个 state 失败时，对应结果位置通常为 `None`
+- 底层 `GenericEvaluator` 单个 state 失败时，对应结果位置通常为 `None`；
+  `PhysicalEvaluator` 将其报告为原因未知的 `result_unavailable`，不伪装成已定位的求解器错误
 
 当前仍需持续关注的问题包括：
 

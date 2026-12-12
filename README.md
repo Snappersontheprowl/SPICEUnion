@@ -70,9 +70,11 @@ Simulation
 ```
 
 The maintained Python Spectre component provides a separate
-`GenericEvaluator.run(states, parse_func)` path, using its own daemon pool and
-result readers. Both paths belong to SPICEUnion; neither currently delegates
-its execution to the other.
+`PhysicalEvaluator.run(states, parse_func, operating_point_devices=...)` path
+for structured physical results and optional MOS operating points. It reuses
+`GenericEvaluator`, its daemon pool and result readers; specification checks and
+optimization policy stay with callers. Both paths belong to SPICEUnion;
+neither currently delegates its execution to the other.
 
 Internal execution path:
 

@@ -37,8 +37,9 @@ SPICEUnion 是面向电路仿真自动化的**执行、结果读取与通用指�
 
 C++/binding 用户主链路：`Simulation` → 声明参数 → 提交 `SimulationCase` batch →
 `SimulationResult` → 读取信号或指标。
-Python Spectre 组件入口：`GenericEvaluator.run(states, parse_func)`，使用自身的
-daemon pool 和 reader，不调用 C++ 执行层。
+Python Spectre 物理评估入口：`PhysicalEvaluator.run(states, parse_func, operating_point_devices=...)`，
+返回结构化性能与可选 MOS 工作点，复用自身的 `GenericEvaluator`、daemon pool 和 reader，
+不调用 C++ 执行层；规格与优化策略仍由下游负责。
 定位、职责与非目标以[项目章程](doc/develop_doc/00_项目总览/00_项目章程.md)为准。
 
 ## 核心能力
@@ -114,7 +115,8 @@ cmake --preset external -DSPICEUNION_SPECTRE_MATERIALS_DIR="$PWD"
 
 ### Python Spectre 源码组件
 
-该组件保留独立的 `GenericEvaluator.run(states, parse_func)` 接口，不是 pybind11 binding。
+该组件提供独立的 `PhysicalEvaluator` 物理结果入口与底层 `GenericEvaluator` 回调接口，
+不是 pybind11 binding；实验原生灵敏度尚未接入正式 Jacobian API。
 先准备 NumPy 等分析依赖，从 SPICEUnion 根目录验证通用主线：
 
 ```bash

@@ -11,6 +11,7 @@ VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vsco
 ## 能力与边界
 
 - `GenericEvaluator`：批量提交参数状态，按输入顺序返回解析结果。
+- `PhysicalEvaluator`：复用同一执行池，返回结构化物理性能与可选 MOS 工作点，分别报告执行结果缺失、解析失败和工作点缺失。
 - `DaemonPool` / `SpectreDaemon`：常驻进程、并发 worker、工作目录隔离与生命周期管理。
 - PSFASCII / libpsf reader：通用结果读取。
 - `metric_primitives` / `task_library`：数学指标原语与结果读取 helper。
@@ -21,8 +22,10 @@ VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vsco
 本次归并不替换任何实现，也不改变现有 `spiceunion` 发布包。
 
 本组件提供指标提取的通用原语和回调机制，不定义优化目标、penalty 或良率分析算法。
-`run(states, parse_func)` 返回保序的解析结果列表，单项失败可能为 `None`；
-启动与清理错误可抛异常。该契约不同于 C++/binding 的结构化状态和 ResultIR，
+下游物理评估推荐 `PhysicalEvaluator.run(states, parse_func, operating_point_devices=...)`，
+返回保序的 `PhysicalEvaluation` 列表；底层 `GenericEvaluator.run(states, parse_func)`
+仍返回任意解析结果，单项失败可能为 `None`。启动与清理错误可抛异常。
+这两类入口均不同于 C++/binding 的状态和 ResultIR，
 统一维护不表示两条路径已经统一运行时或失败语义。
 
 下游责任边界见主文档中的
@@ -78,7 +81,9 @@ PYTHONPATH="$PWD/spectre_cl" python -c 'from src.spectre_interactive.generic_eva
 
 `yield_opt` 当前通过 `<SPICEUnion>/spectre_cl` 加载
 `src.spectre_interactive.*`，通过 `<SPICEUnion>/external/profiles` 加载 profile；
-这些目录和 API 不变，组件不要求调用方访问任何 Git 元数据。
+当前物理性能/工作点接入使用 `PhysicalEvaluator`，规格、参数化、概率、预算和证据归档
+由下游维护；既有有限扰动响应不自动变成导数。实验原生灵敏度尚未成为正式 Jacobian API。
+组件不要求调用方访问任何 Git 元数据。
 组件尚不包含在 SPICEUnion wheel/sdist 中，以上入口需要源码检出。
 
 ## 验证

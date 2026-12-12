@@ -1,11 +1,13 @@
 # Python Spectre 组件与下游契约
 
 状态：`active`
-最后验证：`2026-12-01`（文档与代码契约核对，不代表本轮重新执行真实仿真）
+最后验证：`2026-12-12`（结构化物理评估、下游适配回归与小规模真实 Spectre 联调）
 适用范围：`spectre_cl/src/spectre_interactive/` 及其下游源码接入
 代码与测试锚点：
 
 - [GenericEvaluator](../../../spectre_cl/src/spectre_interactive/generic_evaluator.py)
+- [PhysicalEvaluator](../../../spectre_cl/src/spectre_interactive/physical_evaluator.py)
+- [物理结果契约测试](../../../spectre_cl/test/test_physical_evaluator.py)
 - [DaemonPool](../../../spectre_cl/src/spectre_interactive/daemon_pool.py)
 - [下游调用契约测试](../../../spectre_cl/test/test_yield_opt_contract.py)
 - [工作空间生命周期测试](../../../spectre_cl/test/test_workspace_lifecycle.py)
@@ -26,7 +28,7 @@
 
 | 层次 | 位置 | 责任 |
 |---|---|---|
-| 通用执行与读取 | `spectre_cl/src/spectre_interactive/` | Spectre 常驻进程、批量分发、worker 隔离、结果读取与数学原语 |
+| 通用执行与读取 | `spectre_cl/src/spectre_interactive/` | Spectre 常驻进程、批量分发、worker 隔离、结构化物理响应、MOS 工作点读取与数学原语 |
 | 共享电路材料 | 独立私有 `external/` 子模块，PDK 仍本地装配 | 网表、PDK 引用、profile、节点/支路选择、指标字段与单位约定 |
 | 算法适配 | 下游项目的 adapter，例如 `yield_opt` 的 `src/interface/` | 将自身数据结构映射为参数状态，选择网表/profile，检查失败和输出字段 |
 | 决策 | 下游应用 | 优化目标、约束、penalty、良率分析与实验编排 |
@@ -39,6 +41,7 @@
 
 ```text
 generic_evaluator -> daemon_pool -> spectre_daemon
+physical_evaluator -> generic_evaluator / operating_point / PSF reader
 task_library -> PSF readers / metric_primitives
 profile_runner -> external.profiles.<profile_id>.extract_metrics
 profile / caller parser -> readers / metric_primitives / task_library
@@ -54,9 +57,10 @@ profile / caller parser -> readers / metric_primitives / task_library
 ### 主契约
 
 - 组件根目录为 `<SPICEUnion>/spectre_cl`，导入路径保持 `src.spectre_interactive.*`。
-- 推荐入口为 `GenericEvaluator` 与 `run(states, parse_func)`。
-- `states` 为参数字典列表，`parse_func(work_dir: str) -> Any` 接收当前 worker 工作目录。
-- 输出列表与输入等长同序；成功项为解析结果，单项仿真或解析失败可能为 `None`。
+- 物理评估推荐入口为 `PhysicalEvaluator.run(states, parse_func, operating_point_devices=...)`。
+- `states` 为有限实数参数字典列表，parser 接收当前 worker 目录并返回字典，显式 `status` 须为 `success`。
+- 输出为等长同序的 `PhysicalEvaluation`；执行、性能解析、可选工作点分别报告状态。
+- `GenericEvaluator.run(states, parse_func)` 仍为任意回调的底层入口；单项失败可能为 `None`，不改变其契约。
 - `cleanup()`、可选 `reload_workers()` 及工作空间所有权遵循下一节的生命周期约束。
 - `profile_runner` 按 `external.profiles.<profile_id>.extract_metrics` 加载共享 profile，
   其选项由 profile 自己声明，通用层不解释业务含义。
@@ -74,7 +78,7 @@ PSFASCII/libpsf reader、数学原语与 `task_library` helper 可供 parser 复
 是否缺少通用的接入能力。
 
 该组件独立执行 Python 代码，不经过 C++ `Simulation`、`SimulatorPool` 或
-OrderedConcurrentPool；也不输出 C++ ResultIR。其回调结果和失败语义不能套用
+OrderedConcurrentPool；也不输出 C++ ResultIR。其结果和失败语义不能套用
 `spiceunion` binding 的结构化状态契约，当前组件不包含在 wheel/sdist 中。
 
 ## 4. 执行与工作空间生命周期
@@ -88,7 +92,7 @@ OrderedConcurrentPool；也不输出 C++ ResultIR。其回调结果和失败语�
 - 同一 worker 仿真成功后执行 `parse_func`，回调完成才归还 worker。
   目录会被后续仿真复用，不是每 job 永久保留的产物目录。
 - 构造阶段启动失败会清理已启动进程；单项仿真/解析失败不污染同批其他结果。
-  调用方必须处理 `None`，不能将其当成有效的零值或完整指标。
+  底层调用方须处理 `None`；结构化入口调用方须检查分项状态，不能把缺失当作零值。
 - 调用方使用 `try/finally` 执行 `cleanup()`；清理停止并等待全部进程后，默认删除
   本次独占 workspace，`keep_workspace=True` 则保留。启动异常也遵循保留策略。
 - 批次解析与 cleanup 串行化；清理可重复调用。进程停止或目录回收失败显式报错，
@@ -101,7 +105,29 @@ OrderedConcurrentPool；也不输出 C++ ResultIR。其回调结果和失败语�
 
 工作空间回收缺陷的修复背景见[归档记录](../30_归档备注/03_PythonSpectre工作空间回收记录.md)。
 
-## 5. 推荐接入与验证
+## 5. Python 物理评估与下游边界
+
+本轮只收敛 Python + Spectre 性能/工作点入口，不改 C++、wheel 或现有导数算法。
+`yield_opt` 通过正式 `PhysicalEvaluator` 接收物理结果，删除自身的工作点 PSF 解析器，
+不直接依赖私有实验脚本。源码定位和命名空间保持不变，不在本轮迁移 Python 包名。
+
+- SPICEUnion 负责物理参数批次执行、原始解析 payload、独立工作点结果和实际提交计数。
+- profile 负责具体节点、支路、单位和物理指标定义，仍在可选私有材料仓库中管理。
+- yield_opt 负责自由变量展开、工艺概率坐标、规格、优化预算、数据筛选与实验归档。
+- 既有逐参数扰动输出是性能响应，不是 Jacobian；beta 梯度也不等于性能梯度，均不因入口迁移改变。
+
+`execution_status=success` 仅表示底层进入结果回调，不承诺数值正确性；空结果记为
+`result_unavailable`，不能据此定位为求解器错误。`parse_status` 和
+`operating_point_status` 独立，已返回的失败 payload 仍保留；signed、可空辅助量与
+曲线不在通用层裁剪。调用方选择必需指标、验证有限性并处理规格。
+初始化/清理及批量契约错误仍抛异常，详细字段见实现说明。
+
+工作点 reader 只解释文件与显式 MOS 器件字段，不判断饱和区或设计可行性。
+`batch_calls/state_attempts` 是提交事实，不是进程、编译、内部分析数或优化预算单位。
+实验原生灵敏度和链式模型映射尚未纳入正式接口；后续需明确梯度坐标、单位、完整性及
+无效原因，再由 yield_opt 显式适配自由变量/概率坐标，不能把未完成项填零。
+
+## 6. 推荐接入与验证
 
 先确认网表可独立仿真、include 和 PDK 可访问、参数名有效；再由 adapter 构造
 `states` 和 parser，检查单项失败并使用 `try/finally` 清理。
