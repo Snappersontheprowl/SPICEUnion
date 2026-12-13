@@ -8,6 +8,7 @@ import uuid
 from typing import Any, Dict, List, Optional
 
 from .spectre_daemon import SpectreDaemon
+from .resources import validate_workers
 
 
 class DaemonPool:
@@ -28,7 +29,7 @@ class DaemonPool:
         workspace_namespace: Optional[str] = None,
         keep_workspace: bool = False,
     ):
-        self.num_workers = num_workers
+        self.num_workers = validate_workers(num_workers)
         self.workers: List[SpectreDaemon] = []
         if isinstance(num_workers, bool) or not isinstance(num_workers, int) or num_workers < 1:
             raise ValueError("num_workers must be a positive integer")

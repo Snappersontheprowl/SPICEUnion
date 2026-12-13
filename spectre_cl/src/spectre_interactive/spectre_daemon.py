@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import time
 from typing import Dict, Optional
+from .resources import ProcessSlot
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -24,6 +25,7 @@ class SpectreDaemon:
         self.work_dir = os.path.join(work_dir_base, f"worker_{worker_id}")
         self.process: Optional[subprocess.Popen] = None
         self.is_active = False
+        self._slot = ProcessSlot()
 
     def _prepare_workspace(self) -> None:
         """初始化工作目录"""
@@ -38,6 +40,7 @@ class SpectreDaemon:
         self.is_active = False
 
         if process is None:
+            self._slot.release()
             return
 
         if process.poll() is None:
@@ -57,6 +60,7 @@ class SpectreDaemon:
                 # On failure retain the handle so cleanup can be retried.
                 process.wait(timeout=2)
         self.process = None
+        self._slot.release()
         for stream_name in ("stdin", "stdout"):
             stream = getattr(process, stream_name, None)
             if stream is None:
@@ -74,6 +78,7 @@ class SpectreDaemon:
             "spectre",
             self.netlist_path,
             "+interactive",
+            "+mt=1",
             "-64",
             "-o",
             self.work_dir,
@@ -82,6 +87,7 @@ class SpectreDaemon:
             logger.info("[Worker %s] Starting daemon...", self.worker_id)
 
         try:
+            self._slot.acquire()
             self.process = subprocess.Popen(
                 cmd,
                 stdin=subprocess.PIPE,

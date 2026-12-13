@@ -582,3 +582,12 @@ python -m unittest test.test_yield_opt_contract
 - 你提供 `states`
 - 你提供 `parse_func`
 - `spectre_interactive` 负责执行并返回结果列表
+# 固定电路服务
+
+`service.open_circuit(configuration, output, sensitivity=..., max_workers=...)` 是物理评估装配入口。
+私有配方由 `external/evaluators/` 发布，不接受下游parser回调，不导入下游算法或试验脚本。
+每次 `evaluate(state, sensitivity=..., metrics=..., parameters=...)` 显式区分性能与Jacobian。
+状态是完整的网表参数字典，输出为命名值、导数、状态和来源/质量元信息。
+资源硬上限为40个受管Spectre进程、单进程1线程，超过直接报错；常驻所有者需显式关闭。
+配方发布与具体支持范围见材料目录说明；不承诺任意网表原生求导。
+

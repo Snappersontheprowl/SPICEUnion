@@ -8,6 +8,7 @@ from pathlib import Path
 import queue
 import re
 import subprocess
+from .resources import ProcessSlot
 import threading
 import time
 import uuid
@@ -26,6 +27,7 @@ class InteractiveSession:
         self.warning_policy = warning_policy
         self.warnings = []
         self.process = None
+        self._slot = ProcessSlot()
         self._events = queue.Queue()
         self._lock = threading.RLock()
         self._reader = None
@@ -77,11 +79,12 @@ class InteractiveSession:
             self.output.mkdir(parents=True, exist_ok=False)
             (self.output / "raw").mkdir()
             self._log = (self.output / "transcript.log").open("w")
-            command = [self.executable, self.netlist.name, "+interactive", "-64",
+            command = [self.executable, self.netlist.name, "+interactive", "-64", "+mt=1",
                        "-format", "psfascii", "-raw", str(self.output / "raw"),
                        "+log", str(self.output / "spectre.out"), "+lqtimeout", "30"]
             started = time.perf_counter()
             try:
+                self._slot.acquire()
                 self.process = subprocess.Popen(command, cwd=self.netlist.parent, stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                     errors="replace", bufsize=1)
@@ -187,6 +190,7 @@ class InteractiveSession:
                     if stream:
                         stream.close()
                 self.process = None
+            self._slot.release()
             if self._log:
                 self._log.close()
                 self._log = None
