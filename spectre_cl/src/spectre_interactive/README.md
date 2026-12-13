@@ -24,6 +24,18 @@ Runtime / execution：
 - `physical_evaluator.py`
 - `daemon_pool.py`
 - `spectre_daemon.py`
+- `session.py`：显式拥有的单进程 SKILL 会话，供固定网表配方使用，不替换现有 worker API。
+
+`InteractiveSession(netlist, output, timeout=90)` 是可选低层入口：使用上下文管理器启动一次，
+`run(parameters, attributes=...)` 更新参数并执行已有分析，`set_parameters(...)` 仅恢复输入。
+`attributes` 为 `(kind, path, parameter, value)` 序列，kind 为 `instance` 或 `model`。
+调用只传数值状态，不生成或重读网表；不负责模型有效域、指标、求导链或结果快照。
+同一会话按序使用，外层配方负责把执行和结果收集作为一个不可交错的请求。
+
+会话使用17位科学计数法传数值，避免 SKILL 整数字面量溢出；每条更新独立发送，
+避免长命令超过交互输入缓冲区。完成标记不接受命令回显，告警、失败、超时或进程退出均拒收，
+执行失败关闭进程，不自动重启或把旧结果当成功；运行产物目录必须新建，退出上下文回收子进程。
+这里的 `run` 耗时不包含调用方解析、链式求导及落盘，不等同于完整评估耗时。
 
 Result readers / primitives：
 

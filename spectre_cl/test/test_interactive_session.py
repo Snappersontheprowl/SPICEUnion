@@ -1,0 +1,128 @@
+"""Protocol, precision, failure and lifecycle tests without Spectre or materials."""
+
+import math
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+from src.spectre_interactive.session import InteractiveSession
+
+
+FAKE = r'''
+import re, sys
+print("Entering Skill interactive front end", flush=True)
+for line in sys.stdin:
+    if "sclQuit" in line:
+        break
+    if "sclRun" in line and FAIL:
+        print("*Error* deliberate solver failure", flush=True)
+        continue
+    match = re.search(r'\(printf "([^"]+)"', line)
+    if match:
+        print(match[1].replace("\\n", "").replace("%L", "t"), flush=True)
+'''
+
+
+class InteractiveSessionTest(unittest.TestCase):
+    def fake_process(self, fail=False):
+        real_popen = subprocess.Popen
+
+        def launch(command, **kwargs):
+            return real_popen([sys.executable, '-u', '-c', FAKE.replace('FAIL', repr(fail))], **kwargs)
+        return mock.patch('src.spectre_interactive.session.subprocess.Popen', side_effect=launch)
+
+    def test_same_pid_multiple_states_explicit_close(self):
+        with tempfile.TemporaryDirectory() as directory, self.fake_process():
+            root = Path(directory)
+            deck = root/'input.scs'
+            deck.write_text('simulator lang=spectre\n')
+            with InteractiveSession(deck, root/'session', timeout=2) as session:
+                process, pid = session.process, session.pid
+                session.run({'w': 1.2345678901234567e-6})
+                session.run({'w': 2e-6})
+                session.set_parameters({'w': 1e-6}, attributes=[('instance', 'X.M', 'w', 1e-6)])
+                self.assertEqual(session.pid, pid)
+                self.assertIsNone(process.poll())
+                with self.assertRaisesRegex(RuntimeError, 'already started'):
+                    session.start()
+            self.assertIsNotNone(process.poll())
+            self.assertIsNone(session.pid)
+            with self.assertRaisesRegex(RuntimeError, 'not running'):
+                session.run({})
+
+    def test_parameter_precision_and_injection_rejection(self):
+        value = 1.2345678901234567e-6
+        command = InteractiveSession._updates({'width': value, 'z': 0.})
+        self.assertIn(format(value, '.17e'), command)
+        self.assertIn('6.50000000000000000e+09', InteractiveSession._attribute_updates(
+            [('model', 'X.mm', 'noic', 6.5e9)]))
+        for params in ({'x") (sclQuit) ("': 1.}, {'x': True}, {'x': math.nan}, {'x': math.inf}, {'x': '1'}):
+            with self.assertRaises(ValueError):
+                InteractiveSession._updates(params)
+
+    def test_solver_error_closes_session_without_restart(self):
+        with tempfile.TemporaryDirectory() as directory, self.fake_process(fail=True):
+            root = Path(directory)
+            deck = root/'input.scs'
+            deck.write_text('simulator lang=spectre\n')
+            session = InteractiveSession(deck, root/'session', timeout=2).start()
+            process = session.process
+            with self.assertRaisesRegex(RuntimeError, 'deliberate solver failure'):
+                session.run({})
+            self.assertIsNone(session.pid)
+            self.assertIsNotNone(process.poll())
+
+    def test_wait_has_a_real_wall_clock_timeout(self):
+        session = InteractiveSession('/unused', '/unused', timeout=.02)
+        with self.assertRaises(TimeoutError):
+            session._wait('never emitted')
+
+    def test_warning_and_process_exit_are_not_success(self):
+        session = InteractiveSession('/unused', '/unused')
+        session._events.put('WARNING (SPECTRE-1): rejected\n')
+        with self.assertRaises(RuntimeError):
+            session._wait('done')
+        session._events.put(None)
+        with self.assertRaises(RuntimeError):
+            session._wait('done')
+
+    def test_nil_analysis_result_closes_session(self):
+        real_popen = subprocess.Popen
+        def launch(command, **kwargs):
+            return real_popen([sys.executable, '-u', '-c', FAKE.replace('FAIL', 'False').replace(
+                '.replace("%L", "t")', '.replace("%L", "nil")')], **kwargs)
+        with tempfile.TemporaryDirectory() as directory, mock.patch(
+                'src.spectre_interactive.session.subprocess.Popen', side_effect=launch):
+            root = Path(directory)
+            deck = root/'input.scs'
+            deck.write_text('simulator lang=spectre\n')
+            session = InteractiveSession(deck, root/'session', timeout=2).start()
+            process = session.process
+            with self.assertRaisesRegex(RuntimeError, 'returned failure'):
+                session.run({})
+            self.assertIsNotNone(process.poll())
+            self.assertIsNone(session.pid)
+
+    def test_echoed_command_does_not_count_as_completion(self):
+        session = InteractiveSession('/unused', '/unused')
+        session._events.put('(printf "done %L" t)\n')
+        session._events.put('> done nil\n')
+        self.assertEqual(session._wait('done'), 'done nil')
+
+    def test_attribute_targets_are_guarded_and_commands_are_bounded(self):
+        session = InteractiveSession('/unused', '/unused')
+        attrs = [('model', f'X.m{i}', 'vth0', .4) for i in range(200)]
+        commands = session._attribute_updates(attrs)
+        self.assertGreater(len(commands), 16000)
+        self.assertTrue(all(len(line) < 512 for line in commands.replace(') (unless ', ')\n(unless ').splitlines()))
+        for attrs in ([('subckt', 'X.m', 'w', 1.)], [('model', 'X.m")', 'w', 1.)],
+                      [('model', 'X.m', 'w', float('nan'))]):
+            with self.assertRaises(ValueError):
+                session._attribute_updates(attrs)
+
+
+if __name__ == '__main__':
+    unittest.main()
