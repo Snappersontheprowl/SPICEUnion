@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import time
 from typing import Dict, Optional
-from .resources import ProcessSlot
+from .resources import ProcessSlot, ResourceLimitError
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -170,6 +170,9 @@ class SpectreDaemon:
 
                 return self._wait_for_completion(timeout)
 
+            except ResourceLimitError:
+                self._discard_process(graceful=False)
+                raise
             except TimeoutError as exc:
                 logger.error("[Worker %s] %s", self.worker_id, exc)
                 return False

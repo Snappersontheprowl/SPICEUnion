@@ -9,8 +9,9 @@
 [组件与下游契约](../../../doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md)为准，
 本说明展开模块 API 与使用示例。
 
-这个包的职责很聚焦：管理 Spectre 常驻进程、并发分发参数化仿真任务、隔离 worker
-工作目录，把每个任务对应的结果目录交回给上层解析逻辑，并提供通用结果读取原语。
+本包负责固定电路性能/Jacobian请求、Spectre常驻进程和硬资源限制、工作目录隔离及通用读取原语。
+正式下游通过 `service.open_circuit` 提交完整物理参数状态，不再传入解析回调；
+固定网表、指标公式和求导配方由可选私有 `external/evaluators/` 管理。
 
 ## 当前状态
 
@@ -26,6 +27,8 @@ Runtime / execution：
 - `spectre_daemon.py`
 - `session.py`：显式拥有的单进程 SKILL 会话，供固定网表配方使用，不替换现有 worker API。
 - `circuit_evaluator.py`：固定配置的性能/物理参数Jacobian入口，拥有提供方生命周期及完整请求。
+- `service.py`：发布配方装配与显式性能/求导请求，供下游调用。
+- `resources.py`：本机同用户40进程硬上限与非阻塞跨进程额度；单进程1线程。
 
 `InteractiveSession(netlist, output, timeout=90)` 是可选低层入口：使用上下文管理器启动一次，
 `run(parameters, attributes=..., analyses=None)` 更新参数并执行已有分析，
@@ -91,7 +94,8 @@ with CircuitEvaluator(definition, provider_factory) as evaluator:
   `solver_groups`计本次性能/原生提供方调用组数，不冒充DC次数或Spectre进程数；分析事实由提供方报告。
 
 这是通用入口首版，不提供电路配方自动发现、通用PDK装配或并发会话池。
-私有实验可注入提供方验收，公开模块不导入实验；不自动替换现有PhysicalEvaluator或下游训练接口。
+私有实验可注入提供方验收，公开模块不导入实验。正式下游已使用service装配入口；
+PhysicalEvaluator仍为独立底层构件，不再充当下游传入解析回调的边界。
 
 Result readers / primitives：
 
@@ -122,7 +126,7 @@ Sensitivity calculations：
 
 - 提供稳定的批量 Spectre 执行入口
 - 隔离不同 evaluator 实例之间的工作目录
-- 让上游项目只关心 `states` 和 `parse_func`
+- 让上游只关心物理参数状态、指标及显式求导需求
 - 把 Spectre 进程生命周期与结果解析解耦
 - 提供可复用的低层 PSF 读取原语
 - 提供通用数学指标原语
@@ -577,17 +581,16 @@ python -m unittest test.test_yield_opt_contract
 - 设计空间探索工具
 - 任何需要批量调用 Spectre 的 Python 项目
 
-一句话接入原则：
+`GenericEvaluator`低层接入原则（不是yield_opt正式边界）：
 
 - 你提供 `states`
 - 你提供 `parse_func`
 - `spectre_interactive` 负责执行并返回结果列表
-# 固定电路服务
+## 固定电路服务
 
-`service.open_circuit(configuration, output, sensitivity=..., max_workers=...)` 是物理评估装配入口。
+`service.open_circuit(configuration, output, sensitivity=..., max_workers=..., method=...)` 是物理评估装配入口。
 私有配方由 `external/evaluators/` 发布，不接受下游parser回调，不导入下游算法或试验脚本。
 每次 `evaluate(state, sensitivity=..., metrics=..., parameters=...)` 显式区分性能与Jacobian。
 状态是完整的网表参数字典，输出为命名值、导数、状态和来源/质量元信息。
 资源硬上限为40个受管Spectre进程、单进程1线程，超过直接报错；常驻所有者需显式关闭。
 配方发布与具体支持范围见材料目录说明；不承诺任意网表原生求导。
-

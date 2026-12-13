@@ -1,6 +1,9 @@
 import tempfile
+import subprocess
+import sys
+from pathlib import Path
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from src.spectre_interactive.circuit_evaluator import CircuitDefinition, MetricSpec, ParameterSpec
 from src.spectre_interactive.resources import MAX_SPECTRE_PROCESSES, ProcessSlot, validate_workers
@@ -28,10 +31,25 @@ class CircuitServiceTests(unittest.TestCase):
             self.service.evaluate({}, sensitivity=False)
         self.evaluator.evaluate.assert_not_called()
 
+    def test_invalid_auxiliary_requests_fail_before_dispatch(self):
+        for devices in ('M0', ('',), ('M0', 'M0'), ([],)):
+            with self.assertRaises(ValueError):
+                self.service.evaluate({'w': 1.}, sensitivity=False, operating_point_devices=devices)
+        with self.assertRaises(ValueError):
+            self.service.evaluate({'w': 1.}, sensitivity=True, parameters=('w',), operating_point_devices=('M0',))
+        self.evaluator.evaluate.assert_not_called()
+
     def test_performance_owner_rejects_derivatives(self):
         service = CircuitService(self.evaluator, sensitivity=False)
         with self.assertRaises(ValueError):
             service.evaluate({'w': 1.}, sensitivity=True, parameters=('w',))
+
+    def test_difference_owner_does_not_accept_native(self):
+        service = CircuitService(self.evaluator, sensitivity=True, method='finite_difference')
+        service.evaluate({'w': 1.}, sensitivity=True, parameters=('w',))
+        self.assertEqual(self.evaluator.evaluate.call_args.kwargs['method'], 'finite_difference')
+        with self.assertRaises(ValueError):
+            service.evaluate({'w': 1.}, sensitivity=True, parameters=('w',), method='native_chain')
 
     def test_limit_before_loading(self):
         for count in (0, True, MAX_SPECTRE_PROCESSES+1):
@@ -39,10 +57,28 @@ class CircuitServiceTests(unittest.TestCase):
                 open_circuit('/missing', '/missing', sensitivity=True, max_workers=count)
 
     def test_process_slots_are_bounded_and_reusable(self):
+        with tempfile.TemporaryDirectory() as directory, patch(
+                'src.spectre_interactive.resources.tempfile.gettempdir', return_value=directory):
+            self._check_slots()
+
+    def _check_slots(self):
         slots = [ProcessSlot() for _ in range(MAX_SPECTRE_PROCESSES)]
         try:
             for slot in slots:
                 slot.acquire()
+            script = '''
+import tempfile, sys
+from src.spectre_interactive.resources import ProcessSlot, ResourceLimitError
+tempfile.tempdir = sys.argv[1]
+try:
+    ProcessSlot().acquire()
+except ResourceLimitError:
+    sys.exit(0)
+sys.exit(1)
+'''
+            child = subprocess.run([sys.executable, '-c', script, tempfile.gettempdir()],
+                                   cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True)
+            self.assertEqual(child.returncode, 0, child.stderr)
             with self.assertRaises(RuntimeError):
                 ProcessSlot().acquire()
             slots.pop().release()

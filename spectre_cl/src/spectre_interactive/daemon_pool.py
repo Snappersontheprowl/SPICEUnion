@@ -8,7 +8,7 @@ import uuid
 from typing import Any, Dict, List, Optional
 
 from .spectre_daemon import SpectreDaemon
-from .resources import validate_workers
+from .resources import validate_workers, ResourceLimitError
 
 
 class DaemonPool:
@@ -89,6 +89,8 @@ class DaemonPool:
                         try:
                             future.result()
                         except Exception as exc:
+                            if isinstance(exc, ResourceLimitError):
+                                raise
                             raise RuntimeError(
                                 f"Failed to start Spectre worker {worker.worker_id} "
                                 f"in workspace {worker.work_dir}"

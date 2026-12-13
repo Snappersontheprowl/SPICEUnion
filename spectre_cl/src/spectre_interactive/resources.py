@@ -10,6 +10,10 @@ MAX_SPECTRE_PROCESSES = 40
 MAX_THREADS_PER_PROCESS = 1
 
 
+class ResourceLimitError(RuntimeError):
+    """No managed process capacity is available; callers must not retry or queue."""
+
+
 def validate_workers(count):
     if type(count) is not int or not 1 <= count <= MAX_SPECTRE_PROCESSES:
         raise ValueError(f'Spectre workers must be between 1 and {MAX_SPECTRE_PROCESSES}')
@@ -36,7 +40,7 @@ class ProcessSlot:
                 continue
             self.stream = stream
             return
-        raise RuntimeError(f'Spectre hard process limit exceeded: {MAX_SPECTRE_PROCESSES}')
+        raise ResourceLimitError(f'Spectre hard process limit exceeded: {MAX_SPECTRE_PROCESSES}')
 
     def release(self):
         if self.stream is not None:
