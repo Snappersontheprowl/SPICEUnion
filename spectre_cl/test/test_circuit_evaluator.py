@@ -1,0 +1,250 @@
+"""Fixed configuration, ownership and request transactions without a simulator."""
+
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import FrozenInstanceError, replace
+import threading
+import time
+import unittest
+
+from src.spectre_interactive.circuit_evaluator import (
+    CircuitDefinition, CircuitEvaluator, DifferencePolicy, MetricSpec, ParameterSpec)
+from src.spectre_interactive.sensitivity.evaluator import JacobianResult
+
+
+def definition(**kwargs):
+    return CircuitDefinition('divider', 'dc', 'a'*64,
+        (ParameterSpec('x', 'm', 2., lower=1., upper=4., difference=DifferencePolicy(.001, scheme='auto')),
+         ParameterSpec('z', '1', .25, kind='process', difference=DifferencePolicy(.001)),
+         ParameterSpec('temperature', 'degC', 25., kind='condition', lower=25., upper=25.)),
+        (MetricSpec('f', 'V', 'x squared plus z, fixed temperature'),
+         MetricSpec('g', 'A', 'three times x plus two times z')), 'synthetic test domain', **kwargs)
+
+
+class Provider:
+    def __init__(self, state):
+        self.state = dict(state)
+        self.calls, self.closed, self.restores = [], False, []
+        self.failure = None
+
+    def validate_state(self, state):
+        if state['z'] > 10:
+            raise ValueError('Outside prepared domain')
+
+    def performance(self, state):
+        self.calls.append(('performance', dict(state)))
+        self.state = dict(state)
+        if self.failure:
+            raise self.failure
+        return {'f': state['x']**2+state['z'], 'g': 3*state['x']+2*state['z']}
+
+    def native(self, state, parameters, metrics):
+        self.calls.append(('native', dict(state)))
+        self.state = dict(state)
+        if self.failure:
+            raise self.failure
+        values = {'f': state['x']**2+state['z'], 'g': 3*state['x']+2*state['z']}
+        derivatives = {'f': {'x': 2*state['x'], 'z': 1.}, 'g': {'x': 3., 'z': None}}
+        return JacobianResult({m: values[m] for m in metrics},
+            {m: {p: derivatives[m][p] for p in parameters} for m in metrics},
+            {m: {p: 'unsupported' if derivatives[m][p] is None else 'complete' for p in parameters}
+             for m in metrics}, 'native_chain')
+
+    def restore(self, state):
+        self.restores.append(dict(state))
+        self.state = dict(state)
+
+    def snapshot(self):
+        return {'identity': 'fixed', 'calls': len(self.calls), 'restores': self.restores}
+
+    def close(self):
+        self.closed = True
+
+
+class CircuitEvaluatorTest(unittest.TestCase):
+    def setUp(self):
+        self.providers = []
+        def factory(state):
+            worker = Provider(state)
+            self.providers.append(worker)
+            return worker
+        self.factory = factory
+
+    def test_lazy_defaults_partial_axes_two_methods_and_result_lifetime(self):
+        with CircuitEvaluator(definition(fallback='finite_difference'), self.factory) as evaluator:
+            self.assertEqual(self.providers, [])
+            pure = evaluator.evaluate({'x': 3.}, metrics=['g'])
+            self.assertEqual(pure.values, {'g': 9.5})
+            self.assertEqual(pure.jacobian, {'g': {}})
+            result = evaluator.evaluate(parameters=['z', 'x'], metrics=['g', 'f'])
+            self.assertEqual(list(result.values), ['g', 'f'])
+            self.assertEqual(list(result.jacobian['g']), ['z', 'x'])
+            self.assertEqual(result.jacobian['f'], {'z': 1., 'x': 4.})
+            self.assertAlmostEqual(result.jacobian['g']['z'], 2.)
+            self.assertEqual(result.metadata['solver_groups'], 3)
+            self.assertEqual(result.metadata['provenance']['g']['z'], 'finite_difference')
+            self.assertIn('unsupported', result.metadata['fallback_reasons']['g']['z'])
+            self.assertNotEqual(result.metadata['raw_result_state'], result.metadata['state'])
+            self.assertEqual(self.providers[0].state, {'x': 2., 'z': .25, 'temperature': 25.})
+            retained = repr(result)
+            fd = evaluator.evaluate(parameters=['x', 'z'], method='finite_difference')
+            self.assertEqual(fd.metadata['solver_groups'], 5)
+            for metric in result.jacobian:
+                for parameter, value in result.jacobian[metric].items():
+                    self.assertAlmostEqual(fd.jacobian[metric][parameter], value)
+            self.assertEqual(repr(result), retained)
+            self.assertEqual(len(self.providers), 1)
+            self.assertEqual(result.metadata['parameter_units'], {'z': '1', 'x': 'm'})
+            self.assertEqual(result.metadata['definition_id'], evaluator.definition.fingerprint)
+        self.assertTrue(self.providers[0].closed)
+
+    def test_native_only_missing_is_not_zero_and_needs_no_probes(self):
+        with CircuitEvaluator(definition(), self.factory) as evaluator:
+            result = evaluator.evaluate(parameters=['z'])
+            self.assertFalse(result.complete)
+            self.assertIsNone(result.jacobian['g']['z'])
+            self.assertEqual(result.metadata['solver_groups'], 1)
+            self.assertEqual([k for k, _ in self.providers[0].calls], ['native'])
+
+    def test_missing_nominal_is_partial_even_without_derivatives(self):
+        class Missing(Provider):
+            def performance(self, state):
+                return {'f': None, 'g': 0.}
+        with CircuitEvaluator(definition(), Missing) as evaluator:
+            self.assertFalse(evaluator.evaluate().complete)
+            self.assertTrue(evaluator.evaluate(metrics=['g']).complete)
+
+    def test_bad_requests_and_batch_members_rejected_before_start(self):
+        evaluator = CircuitEvaluator(definition(), self.factory)
+        requests = [({'typo': 1.}, {}), ({'x': True}, {}), ({'x': float('nan')}, {}),
+                    ({'temperature': 26.}, {}), ({}, {'metrics': ['wrong']}),
+                    ({}, {'metrics': 'f'}), ({}, {'parameters': ['x', 'x']}),
+                    ({}, {'metrics': {'f', 'g'}}),
+                    ({}, {'parameters': ['temperature']}), ({}, {'method': 'responses'})]
+        for state, kwargs in requests:
+            with self.subTest(state=state, kwargs=kwargs), self.assertRaises(ValueError):
+                evaluator.evaluate(state, **kwargs)
+        with self.assertRaises(ValueError):
+            evaluator.evaluate_many([{}, {'x': 100.}])
+        self.assertEqual(evaluator.evaluate_many([]), [])
+        evaluator.close()
+        self.assertEqual(self.providers, [])
+        with self.assertRaises(RuntimeError):
+            evaluator.evaluate()
+
+    def test_auto_one_sided_and_preflight_domain_rejection_keeps_owner(self):
+        with CircuitEvaluator(definition(fallback='finite_difference'), self.factory) as evaluator:
+            result = evaluator.evaluate({'x': 1.}, parameters=['x'], method='finite_difference')
+            self.assertEqual(result.metadata['schemes'], {'x': 'forward'})
+            self.assertAlmostEqual(result.jacobian['f']['x'], 2.)
+            calls = len(self.providers[0].calls)
+            with self.assertRaisesRegex(ValueError, 'prepared domain'):
+                evaluator.evaluate({'z': 9.9995}, parameters=['z'])
+            self.assertEqual(len(self.providers[0].calls), calls)
+            self.assertFalse(self.providers[0].closed)
+            evaluator.evaluate()
+
+    def test_provider_solver_restore_and_contract_failures_close_without_restart(self):
+        for mode in ('solve', 'restore', 'omitted', 'native_axes', 'snapshot', 'bad_snapshot'):
+            with self.subTest(mode=mode):
+                evaluator = CircuitEvaluator(definition(fallback='finite_difference'), self.factory)
+                evaluator.evaluate()
+                worker = self.providers[-1]
+                if mode == 'solve':
+                    worker.failure = RuntimeError('solver failed')
+                elif mode == 'restore':
+                    def broken(state):
+                        raise RuntimeError('restore failed')
+                    worker.restore = broken
+                elif mode == 'omitted':
+                    worker.performance = lambda state: {'f': 1.}
+                elif mode == 'native_axes':
+                    worker.native = lambda *a: JacobianResult({}, {}, {}, 'native_chain')
+                elif mode == 'snapshot':
+                    worker.snapshot = lambda: (_ for _ in ()).throw(RuntimeError('snapshot failed'))
+                else:
+                    worker.snapshot = lambda: {'bad': float('nan')}
+                with self.assertRaises((ValueError, RuntimeError, TypeError)):
+                    evaluator.evaluate(parameters=['z'] if mode == 'native_axes' else ())
+                self.assertTrue(worker.closed)
+                count = len(self.providers)
+                with self.assertRaisesRegex(RuntimeError, 'failed'):
+                    evaluator.evaluate()
+                self.assertEqual(len(self.providers), count)
+                evaluator.close()
+
+    def test_batch_reuses_one_provider_and_aborts_on_failure(self):
+        with CircuitEvaluator(definition(), self.factory) as evaluator:
+            results = evaluator.evaluate_many([{'x': 3.}, {}], parameters=['x'])
+            self.assertEqual([r.values['f'] for r in results], [9.25, 4.25])
+            self.assertEqual(len(self.providers), 1)
+            self.providers[0].failure = RuntimeError('stop batch')
+            calls = len(self.providers[0].calls)
+            with self.assertRaisesRegex(RuntimeError, 'stop batch'):
+                evaluator.evaluate_many([{}, {}, {}])
+            self.assertEqual(len(self.providers[0].calls), calls+1)
+
+    def test_request_lock_covers_callbacks_through_restore(self):
+        entered, release = threading.Event(), threading.Event()
+        class Slow(Provider):
+            def native(self, *args):
+                entered.set()
+                if not release.wait(2):
+                    raise TimeoutError('test release')
+                return super().native(*args)
+        with CircuitEvaluator(definition(), Slow) as evaluator, ThreadPoolExecutor(2) as pool:
+            first = pool.submit(evaluator.evaluate, {'x': 3.}, parameters=['x'])
+            self.assertTrue(entered.wait(2))
+            second = pool.submit(evaluator.evaluate, {'x': 2.})
+            time.sleep(.02)
+            self.assertFalse(second.done())
+            release.set()
+            self.assertEqual(first.result().values['f'], 9.25)
+            self.assertEqual(second.result().values['f'], 4.25)
+
+    def test_config_is_immutable_and_fingerprint_covers_semantics(self):
+        config = definition()
+        with self.assertRaises(FrozenInstanceError):
+            config.parameters[0].default = 1.
+        self.assertNotEqual(config.fingerprint, replace(config, fallback='finite_difference').fingerprint)
+        self.assertNotEqual(config.fingerprint, replace(config, revision='other').fingerprint)
+        for kwargs in ({'source_identity': 'unversioned'}, {'metrics': ()},
+                       {'parameters': (config.parameters[0],)*2}):
+            with self.assertRaises(ValueError):
+                replace(config, **kwargs)
+        for kwargs in ({'absolute_step': True}, {'absolute_step': 0.}, {'absolute_step': -1.},
+                       {'absolute_step': .1, 'scheme': 'clip'}):
+            with self.assertRaises(ValueError):
+                DifferencePolicy(**kwargs)
+        with self.assertRaisesRegex(ValueError, 'resolution'):
+            replace(config.parameters[0], difference=DifferencePolicy(1e-300)).stencil(2.)
+
+    def test_factory_failure_and_cleanup_failure_preserve_original_error(self):
+        def broken(state):
+            raise RuntimeError('preparation failed')
+        evaluator = CircuitEvaluator(definition(), broken)
+        with self.assertRaisesRegex(RuntimeError, 'preparation failed'):
+            evaluator.evaluate()
+        self.assertEqual(evaluator.get_stats_snapshot()['phase'], 'failed')
+        evaluator.close()
+        class CleanupFailure(Provider):
+            def performance(self, state):
+                raise RuntimeError('original solver failure')
+            def close(self):
+                raise RuntimeError('cleanup failed')
+        with self.assertLogs(level='ERROR') as logs:
+            with self.assertRaisesRegex(RuntimeError, 'original solver failure'):
+                with CircuitEvaluator(definition(), CleanupFailure) as owned:
+                    owned.evaluate()
+        self.assertTrue(any('cleanup failed' in line for line in logs.output))
+
+    def test_backward_stencil_and_unfit_stencil_do_not_clip(self):
+        spec = definition().parameters[0]
+        _, scheme, probes = spec.stencil(4.)
+        self.assertEqual(scheme, 'backward')
+        self.assertTrue(all(value < 4. for value in probes))
+        with self.assertRaisesRegex(ValueError, 'outside configured bounds'):
+            replace(spec, difference=DifferencePolicy(10., scheme='auto')).stencil(2.)
+
+
+if __name__ == '__main__':
+    unittest.main()

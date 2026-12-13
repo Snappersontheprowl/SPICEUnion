@@ -25,6 +25,7 @@ Runtime / execution：
 - `daemon_pool.py`
 - `spectre_daemon.py`
 - `session.py`：显式拥有的单进程 SKILL 会话，供固定网表配方使用，不替换现有 worker API。
+- `circuit_evaluator.py`：固定配置的性能/物理参数Jacobian入口，拥有提供方生命周期及完整请求。
 
 `InteractiveSession(netlist, output, timeout=90)` 是可选低层入口：使用上下文管理器启动一次，
 `run(parameters, attributes=..., analyses=None)` 更新参数并执行已有分析，
@@ -43,6 +44,51 @@ Runtime / execution：
 告警、失败、超时或进程退出均拒收，
 执行失败关闭进程，不自动重启或把旧结果当成功；运行产物目录必须新建，退出上下文回收子进程。
 这里的 `run` 耗时不包含调用方解析、链式求导及落盘，不等同于完整评估耗时。
+
+### 固定电路评估
+
+从 `src.spectre_interactive.circuit_evaluator` 导入 `CircuitEvaluator`、`CircuitDefinition`、
+`ParameterSpec`、`MetricSpec` 和 `DifferencePolicy`。电路接入方一次声明参数默认值、
+单位/种类、边界、差分策略，指标公式/条件、来源SHA256、版本和有效域。
+`CircuitDefinition`及内部条目不可变，`fingerprint`覆盖这些语义；不自动解析网表或发现PDK。
+
+```python
+with CircuitEvaluator(definition, provider_factory) as evaluator:
+    values = evaluator.evaluate(state, metrics=["output_voltage"])
+    combined = evaluator.evaluate(
+        state, metrics=["output_voltage"], parameters=["pass_length", "local_process"],
+        method="native_chain",
+    )
+    difference = evaluator.evaluate(state, parameters=["pass_length"], method="finite_difference")
+    batch = evaluator.evaluate_many([state_a, state_b], metrics=["output_voltage"])
+```
+
+接口约定：
+
+- 首次静态请求校验通过后懒启动提供方；需要准备信息的动态域校验在启动后、求解前进行。
+  之后一直复用，`with`退出或显式`close()`关闭。首次调用的外部
+  墙钟包含初始化；`metadata.seconds`为初始化后执行/恢复/结果收集，初始化另列，不隐藏冷启动。
+- `parameters=()`默认只求性能，`metrics=None`默认取配置全部指标。求导返回物理坐标列，
+  本层不解释自由变量、共享关系、概率或训练归一化。可用低层SensitivityEvaluator另做显式方向拉回。
+- 请求省略的参数回配置默认值，不继承上一状态。未知名称、布尔/非有限数、非法边界和重复轴拒收。
+  参数须有`difference`策略才能请求其导数；配置`fallback="finite_difference"`才启用原生缺项托底。
+  每次调用不再传步长；`h=max(absolute_step, abs(x)*relative_step)`，不自动缩步或裁剪。
+- `scheme="auto"`按配置边界依次尝试中心、二阶前向、二阶后向；动态模型域由提供方检查，
+  不从一次失败猜测另一个方向。启用差分/托底时，所有候选探针预检通过后才开始中心求解。
+- 提供方工厂接收首次完整暴露状态，返回`CircuitProvider`协议对象：`validate_state`无副作用地检查
+  准备域；`performance`返回命名指标（不可用为None，漏键为错误）；`native`返回JacobianResult；
+  `restore`仅恢复输入、不重跑；`snapshot`给出身份/成本/raw状态；`close`回收资源。
+  工厂抛异常前负责清理尚未移交的资源。提供方自行核验实际器件绑定，不以输入字典代替验证。
+- 一个请求锁住中心、全部探针、读取和恢复；批次保序、复用同一提供方，不创建隐式进程池。
+  批次静态请求先全部校验；运行中失败终止后续项，不隐式重试或返回成功占位。
+  请求/域拒绝不修改健康会话输入；求解、解析、契约或恢复异常关闭提供方，不能继续复用失败实例。
+- 结果为独立内存`JacobianResult`，`values/jacobian/status`保留命名轴；只求性能时导数行为空。
+  `complete`要求所请求性能可用且导数全部完整，不代表科学准确性通过。缺项不填零。
+  metadata含单位、指标定义、配置/状态身份、来源和托底原因、初始化及逐次成本、恢复/真实raw状态。
+  `solver_groups`计本次性能/原生提供方调用组数，不冒充DC次数或Spectre进程数；分析事实由提供方报告。
+
+这是通用入口首版，不提供电路配方自动发现、通用PDK装配或并发会话池。
+私有实验可注入提供方验收，公开模块不导入实验；不自动替换现有PhysicalEvaluator或下游训练接口。
 
 Result readers / primitives：
 

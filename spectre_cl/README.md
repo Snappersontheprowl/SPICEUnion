@@ -17,6 +17,8 @@ VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vsco
 - `metric_primitives` / `task_library`：数学指标原语与结果读取 helper。
 - `profile_runner`：加载共享材料中的电路级 profile。
 - `sensitivity/`：差分求导与原生偏导链式组合、通用指标导数原语；不包含电路模型装配。
+- `CircuitEvaluator`：固定配置的可选性能/物理参数Jacobian入口，懒启动提供方、完整请求互斥、
+  预设差分与原生链托底、输入恢复及顺序批次；电路提供方显式注入，不自动导入实验配方。
 
 电路业务指标放在 SPICEUnion 根 `external/profiles/`；算法、优化策略与实验决策
 属于 `yield_opt` 等调用方。本组件并非 `bindings/python/` 的 pybind11 binding，
@@ -83,7 +85,8 @@ PYTHONPATH="$PWD/spectre_cl" python -c 'from src.spectre_interactive.generic_eva
 `yield_opt` 当前通过 `<SPICEUnion>/spectre_cl` 加载
 `src.spectre_interactive.*`，通过 `<SPICEUnion>/external/profiles` 加载 profile；
 当前物理性能/工作点接入使用 `PhysicalEvaluator`，规格、参数化、概率、预算和证据归档
-由下游维护；既有有限扰动响应不自动变成导数。实验原生灵敏度尚未成为正式 Jacobian API。
+由下游维护；既有有限扰动响应不自动变成导数。具体电路原生提供方尚未发布为独立正式profile。
+固定配置入口的首版通用协议已落地，具体电路仍须发布并验收提供方；不表示已有训练路径迁移。
 组件不要求调用方访问任何 Git 元数据。
 组件尚不包含在 SPICEUnion wheel/sdist 中，以上入口需要源码检出。
 

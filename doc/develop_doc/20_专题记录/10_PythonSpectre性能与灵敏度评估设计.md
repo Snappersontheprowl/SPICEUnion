@@ -7,6 +7,7 @@
 现有实现与验证锚点：
 
 - [有界常驻会话](../../../spectre_cl/src/spectre_interactive/session.py)及[协议测试](../../../spectre_cl/test/test_interactive_session.py)。
+- [固定配置评估入口](../../../spectre_cl/src/spectre_interactive/circuit_evaluator.py)及[请求/生命周期测试](../../../spectre_cl/test/test_circuit_evaluator.py)。
 - [灵敏度调度器](../../../spectre_cl/src/spectre_interactive/sensitivity/evaluator.py)及[调度测试](../../../spectre_cl/test/test_sensitivity_evaluator.py)。
 - [计算原语与数值契约](../../../spectre_cl/src/spectre_interactive/sensitivity/README.md)。
 - 电路配方及真实验收由可选私有材料索引 `external/simulation_experiments/doc/registry.yaml` 定位。
@@ -158,7 +159,7 @@ raw可能对应最后探针，结果元数据和快照必须标识其真实参�
 服务内部按确定的顺序生成完整物理状态；若允许省略参数，只能按配置默认值补齐，
 不能继承上一个请求未声明的残留值。未知名称、非有限值和非法范围明确拒收。
 
-输出至少包含下列语义，具体类型和签名留待正式接入契约冻结：
+输出至少包含下列语义；物理列首版签名见3.1，正式下游接入仍需冻结adapter契约：
 
 | 内容 | 必须明确的语义 |
 | --- | --- |
@@ -197,11 +198,38 @@ raw可能对应最后探针，结果元数据和快照必须标识其真实参�
 | --- | --- | --- |
 | `InteractiveSession` | 显式拥有单个SKILL会话，更新顶层或实例/模型参数，按序选择分析/控制，有界等待与失败关闭 | 不解释电路有效域、指标或求导支持，不管理整次评估事务 |
 | `SensitivityEvaluator` | 注入物理回调，计算命名性能/Jacobian，支持方向拉回与显式逐项托底 | 不加载固定电路配置、不拥有会话或准备模型 |
+| `CircuitEvaluator` | 不可变配置、完整暴露状态补全、懒启动提供方、请求互斥、差分策略、输入恢复与顺序批次 | 首版仅物理列；提供方显式注入，不自动装配任意电路/PDK或提供会话池 |
 | 电路专用私有provider | 有固定输入、连续状态和原宏抽查等局部实验依据；范围以材料为准 | 不是可推广至任意参数/条件的正式配置服务，不是公开组件的反向依赖 |
 | 正式下游接入 | 现有性能接口与可选求导试验按专题08维护 | 本设计没有自动替换训练、扰动响应或beta路径 |
 
 因此，记录本设计不等于完成固定电路服务，也不改变现有正式API。
 同会话更新可行与某个归约模型跨分段求导可行分别验收；局部常驻成功不能推成全域结论。
+
+### 3.1 固定配置入口首版
+
+具体签名已落地，使用与提供方协议见[实现说明](../../../spectre_cl/src/spectre_interactive/README.md#固定电路评估)：
+
+```python
+with CircuitEvaluator(definition, provider_factory) as evaluator:
+    performance = evaluator.evaluate(physical_state, metrics=metric_names)
+    combined = evaluator.evaluate(physical_state, metrics=metric_names, parameters=physical_columns)
+    difference = evaluator.evaluate(physical_state, parameters=physical_columns, method="finite_difference")
+    batch = evaluator.evaluate_many(states, metrics=metric_names)
+```
+
+`CircuitDefinition`固定参数/指标语义、单位、来源身份、版本、有效域和可选差分托底。
+默认只求性能，求导列显式指定，默认原生链；步长与单侧规则来自参数策略，不要求算法每次编排探针。
+仅对缺项涉及的列共享差分探针，中心性能直接复用原生求解。返回命名JacobianResult及单位/身份/成本。
+省略参数回到本配置默认值；配置未暴露的背景状态由提供方冻结并纳入来源身份，不代表允许任意参数变更。
+
+首次请求才创建提供方，初始化成本单独记录；顺序调用及批次持续复用同一所有者。
+候选探针在求解前作配置边界和准备域预检，域拒绝不更新参数；异常则关闭，不重试、不静默重建。
+请求级锁覆盖全部中心/探针、提取及输入恢复，内存结果与后续raw覆盖相互独立。
+
+私有四指标配方已适配该协议，移除配方内重复的求导调度；仍在实验区，
+PDK映射/装配尚有实验模块依赖，未发布为独立正式profile，未迁移yield_opt训练。
+后续需提炼受版本管理的电路提供方、冻结拟接入参数域，再由下游适配共享/概率坐标；
+不能把通用协议和局部子集验收写成全电路服务完成。
 
 ## 4. 收敛顺序与完成定义
 
@@ -221,5 +249,5 @@ raw可能对应最后探针，结果元数据和快照必须标识其真实参�
 - 纯性能、联合求解、差分探针不重复执行无关分析，进程池不交错请求，不读取上一个状态的结果。
 - 通用失败/生命周期回归与真实电路验收分别通过，下游实际adapter回归完成后才声明迁移完成。
 
-当前已推进低层分析选择及私有配方的按需求解；正式配置服务与下游迁移仍待实施，
+当前已推进分析选择、通用固定配置入口及私有配方适配；正式电路提供方发布与下游迁移仍待实施，
 不因局部实现完成而改变私有材料发布边界。

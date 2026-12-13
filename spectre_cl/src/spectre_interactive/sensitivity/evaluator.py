@@ -19,7 +19,8 @@ class JacobianResult:
 
     @property
     def complete(self):
-        return all(s == "complete" for row in self.status.values() for s in row.values())
+        return all(v is not None for v in self.values.values()) and all(
+            s == "complete" for row in self.status.values() for s in row.values())
 
 
 def _real(value, name):

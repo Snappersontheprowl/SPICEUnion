@@ -3,6 +3,8 @@
 本目录维护两条求导路径共用的标量计算与显式方向Jacobian调度，不依赖具体电路或 yield_opt。
 `SensitivityEvaluator`委托注入的性能/原生回调执行物理求解，不自动发现参数、准备PDK模型、
 管理常驻会话或推断求导支持范围；当前仍不是完整的固定网表评估服务。
+固定配置、提供方生命周期与物理列请求由上层`circuit_evaluator.CircuitEvaluator`负责，
+本目录保持为不拥有仿真器的数学调度层。
 
 ## 模块与命名
 
@@ -69,6 +71,7 @@ result = evaluator.evaluate(
   补算的是请求坐标对最终指标的完整差商，不是向原生链塞入模型输入的差分补项。
 - 返回 `values[metric]`、`jacobian[metric][coordinate]`、`status[metric][coordinate]`。
   非 `complete` 的导数字段必须为 `None`；`complete`只表示回调报告链完整，不是准确性背书。
+  `JacobianResult.complete`还要求所有请求的性能值可用，空导数轴不使缺失性能变成成功。
   指标缺失、求导不支持和链缺项分别由状态表达。未知方法、轴不一致、非有限值、无效步长拒收。
 - 调用方负责合法域、测量窗口与模型/bin约束，不能裁剪差分探针后仍沿用原步长。
   回调异常直接传播，不虚构执行成功，不输出假零。
