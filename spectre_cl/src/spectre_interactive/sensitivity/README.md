@@ -11,7 +11,7 @@
 | `finite_difference.py` | 中心差分、一阶和二阶前向差分的差商，支持实数/复数响应 |
 | `native_chain.py` | 原生偏导与显式参数映射的链式组合，保留直接项和缺失项 |
 | `metric_derivatives.py` | 固定端点斜率、归一化比值、复响应 dB/局部相位的导数规则 |
-| `evaluator.py` | 注入物理回调、完整状态中央差分调度、显式参数方向拉回及逐字段完整性状态 |
+| `evaluator.py` | 注入物理回调、二阶差分调度、显式方向拉回、逐项回退与来源标记 |
 | `_numeric.py` | 内部有限标量与步长校验、稳定求和 |
 
 模块按计算职责命名。差分 stencil 是一种求导路径的数值配置，不作为额外 provider；
@@ -64,12 +64,40 @@ result = evaluator.evaluate(
   中央差分结果是 `(f(x+h)-f(x-h))/(2h)`，原响应只保留在metadata，不冒充导数。
 - `native(state, parameters, metrics)`返回物理坐标的 `JacobianResult`；调度器按给定
   `dq/dcoordinate` 系数组合，包括多管共享坐标，不做概率、标准差或训练归一化。
-  `method="native_chain"`不接收差分步长，不自动补项或切换成差分。
+  `method="native_chain"` 默认严格原生，不接收差分步长、不自动补项。
+  显式指定 `fallback="finite_difference"` 和逐坐标 `steps` 后，仅补算缺失/被配方禁用的项。
+  补算的是请求坐标对最终指标的完整差商，不是向原生链塞入模型输入的差分补项。
 - 返回 `values[metric]`、`jacobian[metric][coordinate]`、`status[metric][coordinate]`。
   非 `complete` 的导数字段必须为 `None`；`complete`只表示回调报告链完整，不是准确性背书。
   指标缺失、求导不支持和链缺项分别由状态表达。未知方法、轴不一致、非有限值、无效步长拒收。
 - 调用方负责合法域、测量窗口与模型/bin约束，不能裁剪差分探针后仍沿用原步长。
   回调异常直接传播，不虚构执行成功，不输出假零。
+
+### 原生优先、差分托底
+
+```python
+result = evaluator.evaluate(
+    state=physical_state,
+    directions=coordinate_directions,
+    metrics=requested_metrics,
+    method="native_chain",
+    fallback="finite_difference",
+    steps=coordinate_steps,
+    schemes=coordinate_schemes,  # central / forward / backward，省略时全部 central
+)
+```
+
+两种数学求导方式不变；fallback 是显式调度策略，不是第三种算法。
+每个需要补算的坐标只执行两个探针，供该列所有指标共用；不重复求原生回调已返回的中心性能，
+不覆盖可用原生项。全部原生可用时，差分调用数为零。前/后向采用中心与两个同向探针的
+二阶差分；合法域由调用方检查，不缩步、不裁剪。尚不可测的中心或探针仍返回 `None`。
+
+`metadata.provenance[metric][coordinate]` 为 `native_chain`、`finite_difference` 或 `None`；
+`fallback_reasons` 保留原生不可用原因，`schemes/steps/stencil_responses/stencil_jacobian`
+保留可复核证据。顶层 `method="native_chain"` 表示请求策略，不能据此声称所有结果都是原生。
+`state_evaluations` 只计调度器性能回调次数，原生内部求解次数由 provider 另报。
+provider 对已知准确性失败项必须返回不可用状态，而不是有限数值加 `complete`。
+原生异常、文件身份漂移、轴错误等直接失败，不用差分掩盖实现错误或仿真故障。
 
 下游的可选试验适配只负责配置/坐标/指标映射，不替换其已有训练、扰动响应或beta接口。
 材料中的动态模型回调仍属实验路径，不作为公开组件的反向依赖。
@@ -79,7 +107,7 @@ result = evaluator.evaluate(
 从 SPICEUnion 根目录运行，无需材料、PDK 或 Spectre：
 
 ```bash
-PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test -p test_sensitivity_calculations.py
+PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test -p 'test_sensitivity*.py'
 ```
 
 测试覆盖差商单位、单侧 stencil、实/复链、缺失和已知无效零项、抵消项、指标规则及非法输入。

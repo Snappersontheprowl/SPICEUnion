@@ -1,11 +1,11 @@
-"""Explicit directional Jacobians, with no perturbation-response or fallback mode."""
+"""Directional Jacobians with explicit, cell-selective difference fallback."""
 
 from dataclasses import dataclass, field
 from numbers import Real
 import time
 
 from ._numeric import finite_scalar, positive_step
-from .finite_difference import central_difference
+from .finite_difference import central_difference, forward_difference_second_order
 from .native_chain import combine_partials
 
 
@@ -56,15 +56,18 @@ class SensitivityEvaluator:
     metrics) returns physical-coordinate derivatives with explicit statuses.
     Each named direction contains d(physical_parameter)/d(request_coordinate).
     No unit, probability scale, bound clipping or hidden difference fallback is inferred.
+    Explicit fallback replaces unavailable directional derivatives, not model inputs.
     """
 
     def __init__(self, performance, native=None):
         self.performance, self.native = performance, native
 
-    def evaluate(self, state, directions, metrics, *, method, steps=None):
+    def evaluate(self, state, directions, metrics, *, method, steps=None, fallback=None, schemes=None):
         start = time.perf_counter()
         if method not in ("finite_difference", "native_chain"):
             raise ValueError("Only finite_difference and native_chain are supported")
+        if fallback not in (None, "finite_difference") or (fallback and method != "native_chain"):
+            raise ValueError("Only native_chain can explicitly fall back to finite_difference")
         state = {name: _real(v, name) for name, v in state.items()}
         if not state or any(not isinstance(n, str) or not n for n in state):
             raise ValueError("State needs nonempty physical parameter names")
@@ -80,9 +83,29 @@ class SensitivityEvaluator:
             if not row or set(row)-state.keys() or not any(row.values()):
                 raise ValueError("Direction needs nonzero coefficients of known state parameters")
         parameters = tuple(dict.fromkeys(p for row in directions.values() for p, c in row.items() if c))
+        needs_stencils = method == "finite_difference" or fallback is not None
+        probes = {}
+        if needs_stencils:
+            if steps is None or set(steps) != set(directions):
+                raise ValueError("A positive physical-coordinate step is required for each direction")
+            steps = {n: positive_step(h) for n, h in steps.items()}
+            schemes = dict.fromkeys(directions, "central") if schemes is None else dict(schemes)
+            if set(schemes) != set(directions) or any(s not in ("central", "forward", "backward") for s in schemes.values()):
+                raise ValueError("Each direction needs a central, forward or backward stencil")
+            for name, row in directions.items():
+                offsets = {"central": (-1, 1), "forward": (1, 2), "backward": (-1, -2)}[schemes[name]]
+                for offset in offsets:
+                    probe = {p: _real(v+offset*steps[name]*row.get(p, 0.), p) for p, v in state.items()}
+                    if any(c and probe[p] == state[p] for p, c in row.items()):
+                        raise ValueError("Difference step is below state floating-point resolution")
+                    probes[name, offset] = probe
+                if all(probes[name, offsets[0]][p] == probes[name, offsets[1]][p] for p in row):
+                    raise ValueError("Difference stencil collapses at state floating-point resolution")
+        elif steps is not None or schemes is not None:
+            raise ValueError("Difference steps/schemes require finite_difference or explicit fallback")
         if method == "native_chain":
-            if steps is not None or self.native is None:
-                raise ValueError("Native provider required; difference steps are not used")
+            if self.native is None:
+                raise ValueError("Native provider required")
             raw = self.native(dict(state), parameters, metrics)
             validate_result(raw, metrics, parameters)
             if raw.method != method:
@@ -98,32 +121,48 @@ class SensitivityEvaluator:
             result = JacobianResult(dict(raw.values), jacobian, statuses, method,
                                     {"provider": raw.metadata, "physical_status": raw.status})
         else:
-            if steps is None or set(steps) != set(directions):
-                raise ValueError("A positive physical-coordinate step is required for each direction")
-            steps = {n: positive_step(h) for n, h in steps.items()}
-            probes = []
-            for name, row in directions.items():
-                for sign in (-1, 1):
-                    probe = {p: _real(v+sign*steps[name]*row.get(p, 0.), p) for p, v in state.items()}
-                    if any(c and probe[p] == state[p] for p, c in row.items()):
-                        raise ValueError("Difference step is below state floating-point resolution")
-                    probes.append((name, sign, probe))
             center = self.performance(dict(state))
             values = {m: None if center.get(m) is None else _real(center[m], m) for m in metrics}
-            responses = {(n, sign): self.performance(probe) for n, sign, probe in probes}
-            jacobian, statuses = {}, {}
+            result = JacobianResult(values,
+                {m: dict.fromkeys(directions) for m in metrics},
+                {m: dict.fromkeys(directions, "not_evaluated") for m in metrics}, method)
+        provenance = {m: {n: "native_chain" if result.status[m][n] == "complete" else None
+                          for n in directions} for m in metrics}
+        reasons = {m: {n: result.status[m][n] for n in directions if result.status[m][n] != "complete"}
+                   for m in metrics} if fallback else {}
+        if needs_stencils:
+            # One full-state stencil per needed coordinate serves every missing metric.
+            needed = {n for n in directions if any(result.status[m][n] != "complete" for m in metrics)}
+            responses = {key: self.performance(probe) for key, probe in probes.items() if key[0] in needed}
+            for row in responses.values():
+                for m in metrics:
+                    if row.get(m) is not None:
+                        _real(row[m], m)
+            stencil_jacobian = {m: {} for m in metrics}
             for metric in metrics:
-                jacobian[metric], statuses[metric] = {}, {}
-                for name in directions:
-                    minus, plus = (responses[name, sign].get(metric) for sign in (-1, 1))
-                    available = values[metric] is not None and minus is not None and plus is not None
-                    jacobian[metric][name] = central_difference(minus, plus, steps[name]) if available else None
-                    statuses[metric][name] = "complete" if available else "unavailable_metric_or_stencil"
-            result = JacobianResult(values, jacobian, statuses, method,
-                                    {"state_evaluations": 1+len(probes), "steps": steps,
-                                     "stencil_responses": [{"direction": n, "sign": sign,
-                                          "metrics": {m: row.get(m) for m in metrics}}
-                                          for (n, sign), row in responses.items()]})
+                for name in needed:
+                    offsets = {"central": (-1, 1), "forward": (1, 2), "backward": (-1, -2)}[schemes[name]]
+                    a, z = (responses[name, i].get(metric) for i in offsets)
+                    available = result.values[metric] is not None and a is not None and z is not None
+                    value = None
+                    if available:
+                        if schemes[name] == "central":
+                            value = central_difference(a, z, steps[name])
+                        else:
+                            sign = 1 if schemes[name] == "forward" else -1
+                            value = sign*forward_difference_second_order(result.values[metric], a, z, steps[name])
+                    stencil_jacobian[metric][name] = value
+                    if result.status[metric][name] == "complete":
+                        continue
+                    result.jacobian[metric][name] = value
+                    result.status[metric][name] = "complete" if available else "unavailable_metric_or_stencil"
+                    provenance[metric][name] = "finite_difference" if available else None
+            result.metadata.update(state_evaluations=(1 if method == "finite_difference" else 0)+len(responses),
+                steps=steps, schemes=schemes, fallback=fallback, fallback_reasons=reasons,
+                stencil_jacobian=stencil_jacobian,
+                stencil_responses=[{"direction": n, "sign": offset, "metrics": {m: row.get(m) for m in metrics}}
+                                   for (n, offset), row in responses.items()])
+        result.metadata['provenance'] = provenance
         result.metadata.update(seconds=time.perf_counter()-start, directions=directions,
                                derivative_definition="dy/dcoordinate; SI state; no response normalization")
         validate_result(result, metrics, tuple(directions))
