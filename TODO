@@ -4,6 +4,9 @@
 
 ### Python Spectre 与 yield_opt 职责收敛
 
+设计入口：[专题10：Python Spectre性能与灵敏度评估](doc/develop_doc/20_专题记录/10_PythonSpectre性能与灵敏度评估设计.md)；
+现有正式接入边界仍以专题08为准，草案不代表已迁移。
+
 - [ ] 固定评估配置与正式 Jacobian 接口：冻结同一网表模板的参数/指标、单位、测量条件、
       求导坐标、范围和模型更新依赖；只提供差分求导、原生偏导+链式求导两条路径。
       通用计算及可选显式方向Jacobian调度已进入 sensitivity 子包，回调提供命名值/导数/状态；
