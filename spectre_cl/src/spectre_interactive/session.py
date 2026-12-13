@@ -57,7 +57,7 @@ class InteractiveSession:
                 raise RuntimeError("Spectre exited before response: " + marker)
             if re.search(r"(?:^|\s)(?:ERROR \(|FATAL \(|\*Error\*|WARNING \()", line):
                 raise RuntimeError("Spectre rejected request: " + line.strip())
-            response = line.strip().removeprefix("> ")
+            response = re.sub(r'^(?:> )+', '', line.strip())
             if response == marker or response.startswith(marker+' ') or (
                     marker == 'Entering Skill interactive front end' and marker in line):
                 return response
@@ -114,25 +114,41 @@ class InteractiveSession:
                             f'"value" {value:.17e}) (error "Scoped parameter update failed"))')
         return ' '.join(commands)
 
-    def run(self, parameters, *, attributes=()):
-        return self._request(parameters, analyze=True, attributes=attributes)
+    def run(self, parameters, *, attributes=(), analyses=None):
+        """Run all analyses, or an explicit ordered selection including controls."""
+        return self._request(parameters, analyze=True, attributes=attributes, analyses=analyses)
 
     def set_parameters(self, parameters, *, attributes=()):
         """Restore inputs without needlessly running another analysis."""
         return self._request(parameters, analyze=False, attributes=attributes)
 
-    def _request(self, parameters, *, analyze, attributes):
+    @staticmethod
+    def _analysis_commands(analyses):
+        if analyses is None:
+            return ''
+        if isinstance(analyses, str):
+            raise ValueError('Analysis selection must be a nonempty sequence of names')
+        names = tuple(analyses)
+        if not names or any(not isinstance(name, str) or not re.fullmatch(
+                r'[A-Za-z_][A-Za-z0-9_.]*', name) for name in names) or len(set(names)) != len(names):
+            raise ValueError('Analysis selection requires unique valid names')
+        return '\n'.join(
+            f'(unless (and (sclGetAnalysis "{name}") (sclRunAnalysis (sclGetAnalysis "{name}"))) '
+            f'(error "Analysis failed: {name}"))' for name in names)
+
+    def _request(self, parameters, *, analyze, attributes, analyses=None):
         updates = self._updates(parameters)+' '+self._attribute_updates(attributes)
+        selected = self._analysis_commands(analyses)
         with self._lock:
             if self.process is None or self.process.poll() is not None:
                 raise RuntimeError("Spectre session is not running")
             self._sequence += 1
             marker = f"{self._token}_{self._sequence}"
-            expression = '(sclRun "all")' if analyze else 't'
+            expression = '(sclRun "all")' if analyze and analyses is None else 't'
             # SKILL's interactive input buffer cannot accept an arbitrarily long
             # line; each guarded update is a complete, bounded expression.
             updates = updates.replace(') (unless ', ')\n(unless ')
-            command = updates+f'\n(printf "{marker} %L\\n" {expression})\n'
+            command = updates+'\n'+selected+f'\n(printf "{marker} %L\\n" {expression})\n'
             started = time.perf_counter()
             try:
                 self.process.stdin.write(command)

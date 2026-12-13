@@ -111,6 +111,8 @@ class InteractiveSessionTest(unittest.TestCase):
         session._events.put('(printf "done %L" t)\n')
         session._events.put('> done nil\n')
         self.assertEqual(session._wait('done'), 'done nil')
+        session._events.put('> > done t\n')
+        self.assertEqual(session._wait('done'), 'done t')
 
     def test_attribute_targets_are_guarded_and_commands_are_bounded(self):
         session = InteractiveSession('/unused', '/unused')
@@ -122,6 +124,38 @@ class InteractiveSessionTest(unittest.TestCase):
                       [('model', 'X.m', 'w', float('nan'))]):
             with self.assertRaises(ValueError):
                 session._attribute_updates(attrs)
+
+    def test_analysis_selection_is_ordered_guarded_and_not_run_all(self):
+        with tempfile.TemporaryDirectory() as directory, self.fake_process():
+            root = Path(directory)
+            deck = root/'input.scs'
+            deck.write_text('simulator lang=spectre\n')
+            with InteractiveSession(deck, root/'session', timeout=2) as session:
+                with mock.patch.object(session.process.stdin, 'write', wraps=session.process.stdin.write) as write:
+                    session.run({}, analyses=('supply', 'op', 'globals'))
+                command = write.call_args[0][0]
+                self.assertNotIn('(sclRun "all")', command)
+                self.assertLess(command.index('"supply"'), command.index('"op"'))
+                self.assertLess(command.index('"op"'), command.index('"globals"'))
+                self.assertEqual(command.count('(sclRunAnalysis '), 3)
+                self.assertIn('(unless (and (sclGetAnalysis "op")', command)
+                self.assertIn('(error "Analysis failed: op")', command)
+                self.assertTrue(all(len(line) < 512 for line in command.splitlines()))
+                for names in ((), 'op', ('op', 'op'), ('op") (sclQuit)',), (True,)):
+                    with self.assertRaises(ValueError):
+                        session.run({}, analyses=names)
+
+    def test_selected_analysis_error_closes_session(self):
+        with tempfile.TemporaryDirectory() as directory, self.fake_process(fail=True):
+            root = Path(directory)
+            deck = root/'input.scs'
+            deck.write_text('simulator lang=spectre\n')
+            session = InteractiveSession(deck, root/'session', timeout=2).start()
+            process = session.process
+            with self.assertRaisesRegex(RuntimeError, 'deliberate solver failure'):
+                session.run({}, analyses=('op', 'globals'))
+            self.assertIsNotNone(process.poll())
+            self.assertIsNone(session.pid)
 
 
 if __name__ == '__main__':
