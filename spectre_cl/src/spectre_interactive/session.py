@@ -16,11 +16,15 @@ import uuid
 class InteractiveSession:
     """Run an immutable deck repeatedly; circuit policy and parsing stay outside."""
 
-    def __init__(self, netlist, output, *, timeout=90., executable="spectre"):
+    def __init__(self, netlist, output, *, timeout=90., executable="spectre", warning_policy="error"):
         self.netlist, self.output = Path(netlist).resolve(), Path(output).resolve()
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("Session timeout must be finite and positive")
         self.timeout, self.executable = timeout, executable
+        if warning_policy not in ('error', 'record'):
+            raise ValueError('warning_policy must be error or record')
+        self.warning_policy = warning_policy
+        self.warnings = []
         self.process = None
         self._events = queue.Queue()
         self._lock = threading.RLock()
@@ -55,7 +59,11 @@ class InteractiveSession:
                 raise TimeoutError("Spectre response timeout: " + marker) from None
             if line is None:
                 raise RuntimeError("Spectre exited before response: " + marker)
-            if re.search(r"(?:^|\s)(?:ERROR \(|FATAL \(|\*Error\*|WARNING \()", line):
+            if re.search(r"(?:^|\s)WARNING \(", line):
+                self.warnings.append({'request_sequence': self._sequence, 'message': line.strip()})
+                if self.warning_policy == 'error':
+                    raise RuntimeError("Spectre rejected request: " + line.strip())
+            if re.search(r"(?:^|\s)(?:ERROR \(|FATAL \(|\*Error\*)", line):
                 raise RuntimeError("Spectre rejected request: " + line.strip())
             response = re.sub(r'^(?:> )+', '', line.strip())
             if response == marker or response.startswith(marker+' ') or (

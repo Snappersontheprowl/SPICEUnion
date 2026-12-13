@@ -106,6 +106,19 @@ class InteractiveSessionTest(unittest.TestCase):
             self.assertIsNotNone(process.poll())
             self.assertIsNone(session.pid)
 
+    def test_explicit_warning_record_policy_keeps_data_but_not_errors(self):
+        session = InteractiveSession('/unused', '/unused', warning_policy='record')
+        session._events.put('WARNING (SPECTRE-17192): numerical warning\n')
+        session._events.put('done t\n')
+        self.assertEqual(session._wait('done'), 'done t')
+        self.assertEqual(session.warnings, [{'request_sequence': 0,
+            'message': 'WARNING (SPECTRE-17192): numerical warning'}])
+        session._events.put('ERROR (SPECTRE-1): incomplete result\n')
+        with self.assertRaises(RuntimeError):
+            session._wait('done')
+        with self.assertRaises(ValueError):
+            InteractiveSession('/unused', '/unused', warning_policy='ignore')
+
     def test_echoed_command_does_not_count_as_completion(self):
         session = InteractiveSession('/unused', '/unused')
         session._events.put('(printf "done %L" t)\n')
