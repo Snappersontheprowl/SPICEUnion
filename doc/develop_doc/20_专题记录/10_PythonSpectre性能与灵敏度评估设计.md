@@ -2,11 +2,12 @@
 
 状态：`draft`
 正式物理接口迁移：`2026-12-13`，以3.1及两仓测试为准；历史试验入口不等于正式入口。
-最后核对：`2026-12-13`（物理接口与目标LDO真实联调；数据完整不代表准确性通过）
+最后核对：`2026-12-14`（代码分层及 LDO 真实联调，导数准确性仍需单独验收）
 适用范围：固定电路拓扑、已声明参数与指标的 Python + Spectre 评估；不涉及 C++ 或语言绑定改造。
 
 现有实现与验证锚点：
 
+- [公开接口及代码分层](08_PythonSpectre组件与下游契约.md)与[包根契约测试](../../../spectre_cl/test/test_public_api.py)。
 - [有界常驻会话](../../../spectre_cl/src/spectre_interactive/session.py)及[协议测试](../../../spectre_cl/test/test_interactive_session.py)。
 - [固定配置评估入口](../../../spectre_cl/src/spectre_interactive/circuit_evaluator.py)及[请求/生命周期测试](../../../spectre_cl/test/test_circuit_evaluator.py)。
 - [灵敏度调度器](../../../spectre_cl/src/spectre_interactive/sensitivity/evaluator.py)及[调度测试](../../../spectre_cl/test/test_sensitivity_evaluator.py)。

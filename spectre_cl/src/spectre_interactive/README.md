@@ -44,22 +44,20 @@ with open_circuit(config_path, run_dir, sensitivity=False,
 包根直接导出服务函数、`CircuitService`、`CircuitDefinition`、`JacobianResult` 和 `ResourceLimitError`。
 `service.py` 实现公开调用，配方从 `circuit_evaluator` 取得构造类型。两侧使用同一份物理定义与结果类型。
 
-## 当前状态
+## 实现分层
 
-- 状态：`canonical_only`
-- 当前主实现位置：`src/spectre_interactive/`
-- 既有执行/读取模块保持原路径；通用灵敏度计算进入独立子包：
+| 入口 | 内部实现 | 职责 |
+| --- | --- | --- |
+| `service.py` | `core/` | 读定义、打开服务、发布类型 |
+| `circuit_evaluator.py` | `evaluation/` | 预检、管理配方生命周期、恢复输入和保存结果 |
+| `session.py` | `runtime/commands.py`、`runtime/process.py` | 会话持有资源和锁，底层负责命令编排与进程通信 |
+| `psf_ascii_reader.py`、`psf_structures.py`、`operating_point.py` | `results/` | 解码原始记录，入口负责数组、缓存及工作点字段校验 |
+| `sensitivity/evaluator.py` | [sensitivity/](sensitivity/README.md) | 原生链式求导、显式差分及逐项来源 |
 
-Runtime / execution：
+`resources.py` 约束本机同用户最多 40 个受管进程，每进程 1 个线程。
+`GenericEvaluator`、`PhysicalEvaluator` 与 daemon 池用于另行维护的回调任务。
 
-- `generic_evaluator.py`
-- `physical_evaluator.py`
-- `daemon_pool.py`
-- `spectre_daemon.py`
-- `session.py`：显式拥有的单进程 SKILL 会话，供固定网表配方使用，不替换现有 worker API。
-- `circuit_evaluator.py`：固定配置的性能/物理参数Jacobian入口，拥有提供方生命周期及完整请求。
-- `service.py`：发布配方装配与显式性能/求导请求，供下游调用。
-- `resources.py`：本机同用户40进程硬上限与非阻塞跨进程额度；单进程1线程。
+## 常驻会话
 
 `InteractiveSession(netlist, output, timeout=90)` 是可选低层入口：使用上下文管理器启动一次，
 `run(parameters, attributes=..., analyses=None)` 更新参数并执行已有分析，

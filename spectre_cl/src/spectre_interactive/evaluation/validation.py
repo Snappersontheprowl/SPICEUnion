@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 
-from ..core.definition import CircuitDefinition
+from ..core.definition import CircuitDefinition, STENCIL_OFFSETS
 from ..core.request import EvaluationRequest
 from ..core.values import axis_names
 
@@ -45,13 +45,19 @@ def prepare_request(definition: CircuitDefinition, state, metrics, parameters, m
         parameters = axis_names(parameters, 'parameters', empty=True)
         if set(metrics)-{m.name for m in definition.metrics} or set(parameters)-specs.keys():
             raise ValueError('Unknown metric/derivative parameter')
-    steps, schemes, probes = {}, {}, []
+    fallback = definition.fallback if method == 'native_chain' else None
+    steps, schemes, probes = {}, {}, {}
     for name in parameters:
         spec = specs[name]
         if spec.difference is None:
             raise ValueError('No derivative policy configured: '+name)
-        if method == 'finite_difference' or definition.fallback:
+        if method == 'finite_difference' or fallback:
             step, scheme, values = spec.stencil(center[name])
             steps[name], schemes[name] = step, scheme
-            probes.extend({**center, name: value} for value in values)
-    return EvaluationRequest(center, metrics, parameters, method, steps, schemes, tuple(probes))
+            for offset, value in zip(STENCIL_OFFSETS[scheme], values):
+                probes[name, offset] = {**center, name: value}
+    return EvaluationRequest(
+        center=center, metrics=metrics, parameters=parameters, method=method,
+        directions={name: {name: 1.} for name in parameters}, fallback=fallback,
+        steps=steps, schemes=schemes, probes=probes,
+    )

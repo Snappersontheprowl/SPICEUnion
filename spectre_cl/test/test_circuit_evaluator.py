@@ -250,6 +250,33 @@ class CircuitEvaluatorTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Parameter outside configured bounds'):
             spec.stencil(.95)
 
+    def test_two_one_sided_probes_must_remain_distinct_before_startup(self):
+        # Both offsets round to the next representable value above 1.
+        base = definition()
+        x = replace(base.parameters[0], difference=DifferencePolicy(1.3e-16, scheme='forward'))
+        with CircuitEvaluator(replace(base, parameters=(x,)), self.factory) as evaluator:
+            with self.assertRaisesRegex(ValueError, 'collapses'):
+                evaluator.evaluate({'x': 1.}, parameters=('x',), method='finite_difference')
+        self.assertFalse(self.providers)
+
+    def test_provider_solves_the_preflighted_states_once_for_all_metrics(self):
+        checked, solved = [], []
+
+        class RecordingProvider(Provider):
+            def validate_state(self, state):
+                checked.append(dict(state))
+
+            def performance(self, state):
+                solved.append(dict(state))
+                return super().performance(state)
+
+        with CircuitEvaluator(definition(), RecordingProvider) as evaluator:
+            result = evaluator.evaluate({'x': 4.}, parameters=('x', 'z'), method='finite_difference')
+        self.assertEqual(result.metadata['schemes'], {'x': 'backward', 'z': 'central'})
+        self.assertEqual(result.metadata['solver_groups'], 5)
+        self.assertEqual(checked, solved)
+        self.assertEqual([r['sign'] for r in result.metadata['stencil_responses']], [-1, -2, -1, 1])
+
     def test_bounds_apply_to_both_methods_and_performance_before_start(self):
         with CircuitEvaluator(definition(), self.factory) as evaluator:
             for value in (.9, 4.1):

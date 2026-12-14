@@ -13,6 +13,9 @@ class EvaluationRequest:
     metrics: tuple[str, ...]
     parameters: tuple[str, ...]
     method: str
+    directions: dict[str, dict[str, float]]
+    fallback: str | None
     steps: dict[str, float]
     schemes: dict[str, str]
-    probes: tuple[dict[str, float], ...]
+    # Keyed by direction and signed step multiple, in solver order.
+    probes: dict[tuple[str, int], dict[str, float]]

@@ -32,7 +32,7 @@ class InteractiveSessionTest(unittest.TestCase):
 
         def launch(command, **kwargs):
             return real_popen([sys.executable, '-u', '-c', FAKE.replace('FAIL', repr(fail))], **kwargs)
-        return mock.patch('src.spectre_interactive.session.subprocess.Popen', side_effect=launch)
+        return mock.patch('src.spectre_interactive.runtime.process.subprocess.Popen', side_effect=launch)
 
     def test_same_pid_multiple_states_explicit_close(self):
         with tempfile.TemporaryDirectory() as directory, self.fake_process():
@@ -95,7 +95,7 @@ class InteractiveSessionTest(unittest.TestCase):
             return real_popen([sys.executable, '-u', '-c', FAKE.replace('FAIL', 'False').replace(
                 '.replace("%L", "t")', '.replace("%L", "nil")')], **kwargs)
         with tempfile.TemporaryDirectory() as directory, mock.patch(
-                'src.spectre_interactive.session.subprocess.Popen', side_effect=launch):
+                'src.spectre_interactive.runtime.process.subprocess.Popen', side_effect=launch):
             root = Path(directory)
             deck = root/'input.scs'
             deck.write_text('simulator lang=spectre\n')
@@ -132,7 +132,7 @@ class InteractiveSessionTest(unittest.TestCase):
         attrs = [('model', f'X.m{i}', 'vth0', .4) for i in range(200)]
         commands = session._attribute_updates(attrs)
         self.assertGreater(len(commands), 16000)
-        self.assertTrue(all(len(line) < 512 for line in commands.replace(') (unless ', ')\n(unless ').splitlines()))
+        self.assertTrue(all(len(line) < 512 for line in commands.splitlines()))
         for attrs in ([('subckt', 'X.m', 'w', 1.)], [('model', 'X.m")', 'w', 1.)],
                       [('model', 'X.m', 'w', float('nan'))]):
             with self.assertRaises(ValueError):

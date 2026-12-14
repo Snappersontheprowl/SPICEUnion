@@ -19,8 +19,7 @@
 
 源码组件的[包根](../../../spectre_cl/src/spectre_interactive/__init__.py)公开读定义和打开服务两个函数。
 [service.py](../../../spectre_cl/src/spectre_interactive/service.py)提供唯一实现，现有下游源码导入仍指向它。
-代码分层 S1 将定义、预检后的请求和命名结果放在 `core/`，提供方协议与预检在 `evaluation/`。
-调用方继续传入状态和关键字参数。
+调用方传入状态和关键字参数，服务内部负责生成执行计划。
 
 ```python
 from src.spectre_interactive import open_circuit
@@ -29,6 +28,25 @@ with open_circuit(configuration, output, sensitivity=True, max_workers=8) as cir
     result = circuit.evaluate(physical_state, sensitivity=True, parameters=physical_columns)
     values = circuit.evaluate(physical_state, sensitivity=False)
 ```
+
+### 2.1 代码分层 S1、S2（2026-12-14）
+
+| 职责 | 源码位置 |
+| --- | --- |
+| 物理定义、请求与命名结果 | [core/](../../../spectre_cl/src/spectre_interactive/core/) |
+| 配方协议、服务参数与执行前校验 | [evaluation/](../../../spectre_cl/src/spectre_interactive/evaluation/) |
+| 进程启动、输出读取、交互命令 | [runtime/](../../../spectre_cl/src/spectre_interactive/runtime/) |
+| PSF ASCII、STRUCT、器件记录和 ACMatch 解码 | [results/](../../../spectre_cl/src/spectre_interactive/results/) |
+| 原生偏导组合、差分探针和指标导数 | [sensitivity/](../../../spectre_cl/src/spectre_interactive/sensitivity/) |
+
+物理列差分直接执行已预检的探针，各指标共用同一批状态。工作点读取在服务锁内完成。
+独立回调任务仍使用原执行器。包名与安装方式留到代码分层 S6 统一处理。
+
+本机通过 yield_opt 连续请求两个 LDO 状态的联合原生导数、一次纯性能和一次单列差分。
+四次调用复用同一份网表内容和 8 个进程，两个原生请求各返回 10 项性能及 1050 项有限导数。
+这次抽查验证了调用和会话复用，未重新评定导数准确性。
+
+### 2.2 请求和返回值
 
 state包含电路配置暴露的完整网表参数，不是下游算法自由变量。
 sensitivity必须显式声明，性能请求不传求导列，灵敏度请求必须给出列。

@@ -51,4 +51,4 @@ assert 'numpy' not in sys.modules
         columns.clear()
         self.assertEqual(request.center, {'x': 2.})
         self.assertEqual(request.parameters, ('x',))
-        self.assertEqual(request.probes, ({'x': 1.75}, {'x': 2.25}))
+        self.assertEqual(request.probes, {('x', -1): {'x': 1.75}, ('x', 1): {'x': 2.25}})

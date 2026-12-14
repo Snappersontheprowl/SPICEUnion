@@ -78,12 +78,12 @@ class CircuitEvaluator:
 
     def _evaluate(self, request: EvaluationRequest) -> JacobianResult:
         center, metrics = request.center, request.metrics
-        parameters, method = request.parameters, request.method
+        parameters = request.parameters
         self._start(center)
         # Check center and every possible configured probe before touching solver
         # inputs. Domain rejection leaves an existing healthy worker available.
         try:
-            for state in (center, *request.probes):
+            for state in (center, *request.probes.values()):
                 self._provider.validate_state(dict(state))
         except ValueError:
             raise
@@ -114,10 +114,7 @@ class CircuitEvaluator:
 
         try:
             if parameters:
-                fallback = self.definition.fallback if method == 'native_chain' else None
-                result = SensitivityEvaluator(performance, native).evaluate(center,
-                    {name: {name: 1.} for name in parameters}, metrics, method=method,
-                    steps=request.steps or None, schemes=request.schemes or None, fallback=fallback)
+                result = SensitivityEvaluator(performance, native).evaluate_prepared(request)
             else:
                 result = JacobianResult(performance(center), {m: {} for m in metrics},
                                         {m: {} for m in metrics}, 'performance')

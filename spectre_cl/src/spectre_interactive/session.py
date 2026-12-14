@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import math
-from numbers import Real
 from pathlib import Path
 import queue
 import re
-import subprocess
-from .resources import ProcessSlot
 import threading
 import time
 import uuid
+
+from .resources import ProcessSlot
+from .runtime import commands, process as child
 
 
 class InteractiveSession:
@@ -39,15 +39,6 @@ class InteractiveSession:
     @property
     def pid(self):
         return None if self.process is None else self.process.pid
-
-    def _read(self, process, log):
-        try:
-            for line in process.stdout:
-                log.write(line)
-                log.flush()
-                self._events.put(line)
-        finally:
-            self._events.put(None)
 
     def _wait(self, marker):
         deadline = time.monotonic() + self.timeout
@@ -79,16 +70,12 @@ class InteractiveSession:
             self.output.mkdir(parents=True, exist_ok=False)
             (self.output / "raw").mkdir()
             self._log = (self.output / "transcript.log").open("w")
-            command = [self.executable, self.netlist.name, "+interactive", "-64", "+mt=1",
-                       "-format", "psfascii", "-raw", str(self.output / "raw"),
-                       "+log", str(self.output / "spectre.out"), "+lqtimeout", "30"]
             started = time.perf_counter()
             try:
                 self._slot.acquire()
-                self.process = subprocess.Popen(command, cwd=self.netlist.parent, stdin=subprocess.PIPE,
-                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                    errors="replace", bufsize=1)
-                self._reader = threading.Thread(target=self._read, args=(self.process, self._log), daemon=True)
+                self.process = child.launch(self.executable, self.netlist, self.output)
+                self._reader = threading.Thread(target=child.stream_output,
+                    args=(self.process, self._log, self._events), daemon=True)
                 self._reader.start()
                 self._wait("Entering Skill interactive front end")
                 marker = self._token + "_READY"
@@ -101,29 +88,8 @@ class InteractiveSession:
                 raise
             return self
 
-    @staticmethod
-    def _updates(parameters):
-        commands = []
-        for key, value in parameters.items():
-            if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z_]\w*", key, flags=re.ASCII):
-                raise ValueError("Invalid circuit parameter name")
-            if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
-                raise ValueError("Circuit parameters must be finite real numbers")
-            commands.append(f'(unless (sclSetAttribute (sclGetParameter top "{key}") "value" {value:.17e}) '
-                            f'(error "Parameter update failed: {key}"))')
-        return " ".join(commands)
-
-    @staticmethod
-    def _attribute_updates(attributes):
-        commands = []
-        for kind, path, parameter, value in attributes:
-            if kind not in ('instance', 'model') or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.]*', path):
-                raise ValueError('Invalid scoped parameter target')
-            InteractiveSession._updates({parameter: value})
-            getter = 'sclGetInstance' if kind == 'instance' else 'sclGetModel'
-            commands.append(f'(unless (sclSetAttribute (sclGetParameter ({getter} "{path}") "{parameter}") '
-                            f'"value" {value:.17e}) (error "Scoped parameter update failed"))')
-        return ' '.join(commands)
+    _updates = staticmethod(commands.parameter_updates)
+    _attribute_updates = staticmethod(commands.attribute_updates)
 
     def run(self, parameters, *, attributes=(), analyses=None):
         """Run all analyses, or an explicit ordered selection including controls."""
@@ -133,32 +99,15 @@ class InteractiveSession:
         """Restore inputs without needlessly running another analysis."""
         return self._request(parameters, analyze=False, attributes=attributes)
 
-    @staticmethod
-    def _analysis_commands(analyses):
-        if analyses is None:
-            return ''
-        if isinstance(analyses, str):
-            raise ValueError('Analysis selection must be a nonempty sequence of names')
-        names = tuple(analyses)
-        if not names or any(not isinstance(name, str) or not re.fullmatch(
-                r'[A-Za-z_][A-Za-z0-9_.]*', name) for name in names) or len(set(names)) != len(names):
-            raise ValueError('Analysis selection requires unique valid names')
-        return '\n'.join(
-            f'(unless (and (sclGetAnalysis "{name}") (sclRunAnalysis (sclGetAnalysis "{name}"))) '
-            f'(error "Analysis failed: {name}"))' for name in names)
-
     def _request(self, parameters, *, analyze, attributes, analyses=None):
-        updates = self._updates(parameters)+' '+self._attribute_updates(attributes)
-        selected = self._analysis_commands(analyses)
+        updates = self._updates(parameters)+'\n'+self._attribute_updates(attributes)
+        selected = commands.analysis_commands(analyses)
         with self._lock:
             if self.process is None or self.process.poll() is not None:
                 raise RuntimeError("Spectre session is not running")
             self._sequence += 1
             marker = f"{self._token}_{self._sequence}"
             expression = '(sclRun "all")' if analyze and analyses is None else 't'
-            # SKILL's interactive input buffer cannot accept an arbitrarily long
-            # line; each guarded update is a complete, bounded expression.
-            updates = updates.replace(') (unless ', ')\n(unless ')
             command = updates+'\n'+selected+f'\n(printf "{marker} %L\\n" {expression})\n'
             started = time.perf_counter()
             try:
@@ -176,19 +125,7 @@ class InteractiveSession:
         with self._lock:
             process = self.process
             if process is not None:
-                if process.poll() is None:
-                    try:
-                        process.stdin.write("(sclQuit)\n")
-                        process.stdin.flush()
-                        process.wait(timeout=2)
-                    except (OSError, subprocess.TimeoutExpired):
-                        process.kill()
-                        process.wait(timeout=5)
-                if self._reader:
-                    self._reader.join(timeout=2)
-                for stream in (process.stdin, process.stdout):
-                    if stream:
-                        stream.close()
+                child.shutdown(process, self._reader)
                 self.process = None
             self._slot.release()
             if self._log:

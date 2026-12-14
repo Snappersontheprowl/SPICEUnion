@@ -26,6 +26,7 @@ with open_circuit(configuration, output, sensitivity=True, method=method,
 - 仅性能任务在打开和请求时均指定 `sensitivity=False`，请求省略 `parameters`。
 - 配方声明可选的 `native_chain`、`finite_difference` 及求导列。检查结果的 `status` 和质量标记。
 - `core/` 定义物理类型，`evaluation/` 校验请求并约定配方协议，`circuit_evaluator.py` 管理一次请求的生命周期。
+- `runtime/` 管理进程通信和命令构造，`results/` 解析原始记录，`sensitivity/` 计算导数。
 - `GenericEvaluator`、`PhysicalEvaluator` 和 daemon 池仍供独立回调任务使用，失败语义见实现说明。
 
 下游责任边界见主文档中的

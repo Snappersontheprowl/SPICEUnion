@@ -4,9 +4,8 @@
 
 ### Python Spectre 代码分层（独立于已归档的电路定义收敛）
 
-- [ ] S2 分离 runtime 交互命令和进程管理、results 原始格式解析与工作点读取、
-      sensitivity 数值求导与差分模板。保留现有组件导入路径，避免修改私有配方文件导致指纹漂移。
-      增加分层与行为回归，运行组件、私有材料及下游契约测试，核对真实配方与常驻进程复用。
+代码分层 S1、S2 的职责与验收记录见[专题 08](doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md)。
+
 - [ ] S3 清点并迁移 GenericEvaluator、PhysicalEvaluator、DaemonPool、SpectreDaemon 的剩余调用，
       对照批处理、工作区、失败和资源释放测试后删除重复执行实现。
 - [ ] S4 私有材料以 LDO 试点，按电路聚合公共网表、参数、指标、求导和仿真方案。

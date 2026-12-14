@@ -5,6 +5,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
+from src.spectre_interactive import JacobianResult
 from src.spectre_interactive.circuit_evaluator import CircuitDefinition, MetricSpec, ParameterSpec
 from src.spectre_interactive.resources import MAX_SPECTRE_PROCESSES, ProcessSlot, validate_workers
 from src.spectre_interactive.service import CircuitService, open_circuit
@@ -30,6 +31,15 @@ class CircuitServiceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.service.evaluate({}, sensitivity=False)
         self.evaluator.evaluate.assert_not_called()
+
+    def test_missing_operating_point_preserves_current_performance(self):
+        self.evaluator.evaluate.return_value = JacobianResult(
+            {'v': 2.}, {'v': {}}, {'v': {}}, 'performance', {'provider': {}})
+        result = self.service.evaluate({'w': 1.}, sensitivity=False, operating_point_devices=('M0',))
+        self.assertEqual(result.values, {'v': 2.})
+        self.assertEqual(result.metadata['operating_point_status'], 'missing')
+        self.assertEqual(result.metadata['operating_points'], {})
+        self.assertTrue(result.metadata['operating_point_error'])
 
     def test_invalid_auxiliary_requests_fail_before_dispatch(self):
         for devices in ('M0', ('',), ('M0', 'M0'), ([],)):

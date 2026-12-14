@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import re
+from types import MappingProxyType
 
 from .values import axis_names, digest, finite_real
+
+
+STENCIL_OFFSETS = MappingProxyType({"central": (-1, 1), "forward": (1, 2), "backward": (-1, -2)})
 
 
 @dataclass(frozen=True)
@@ -19,7 +23,7 @@ class DifferencePolicy:
             object.__setattr__(self, key, finite_real(getattr(self, key), key))
         if min(self.absolute_step, self.relative_step) < 0 or not max(self.absolute_step, self.relative_step):
             raise ValueError('Difference policy requires a positive step')
-        if self.scheme not in ('central', 'forward', 'backward', 'auto'):
+        if self.scheme != 'auto' and self.scheme not in STENCIL_OFFSETS:
             raise ValueError('Unknown difference scheme')
 
 
@@ -60,10 +64,10 @@ class ParameterSpec:
         step = finite_real(max(policy.absolute_step, abs(value)*policy.relative_step), self.name+':step')
         if step <= 0:
             raise ValueError('Difference step must be positive: '+self.name)
-        candidates = ('central', 'forward', 'backward') if policy.scheme == 'auto' else (policy.scheme,)
+        candidates = STENCIL_OFFSETS if policy.scheme == 'auto' else (policy.scheme,)
         for scheme in candidates:
             probes = []
-            for offset in {'central': (-1, 1), 'forward': (1, 2), 'backward': (-1, -2)}[scheme]:
+            for offset in STENCIL_OFFSETS[scheme]:
                 try:
                     probe = self.check(value+offset*step)
                 except ValueError:
@@ -72,6 +76,8 @@ class ParameterSpec:
                     raise ValueError('Difference step below floating-point resolution: '+self.name)
                 probes.append(probe)
             if len(probes) == 2:
+                if probes[0] == probes[1]:
+                    raise ValueError('Difference stencil collapses at state floating-point resolution')
                 return step, scheme, probes
         raise ValueError('Difference stencil outside configured bounds: '+self.name)
 

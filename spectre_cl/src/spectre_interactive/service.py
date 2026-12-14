@@ -33,14 +33,8 @@ class CircuitService:
         with self._lock:
             result = self.evaluator.evaluate(state, metrics=metrics, parameters=parameters, method=method)
             if operating_point_devices:
-                from .operating_point import read_operating_points
-                from .psf_ascii_reader import find_raw_dir
-                try:
-                    raw = find_raw_dir(result.metadata['provider']['raw'])
-                    points = read_operating_points(raw/'dcOpInfo.info', operating_point_devices)
-                    result.metadata.update(operating_points=points, operating_point_status='success', operating_point_error='')
-                except (OSError, ValueError, KeyError) as error:
-                    result.metadata.update(operating_points={}, operating_point_status='missing', operating_point_error=str(error))
+                from .operating_point import collect_operating_points
+                result.metadata.update(collect_operating_points(result.metadata, operating_point_devices))
             return result
 
     def evaluate_many(self, states, **request):

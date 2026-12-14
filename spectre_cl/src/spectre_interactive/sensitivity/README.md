@@ -11,6 +11,8 @@
 | 模块 | 职责 |
 | --- | --- |
 | `finite_difference.py` | 中心差分、一阶和二阶前向差分的差商，支持实数/复数响应 |
+| `stencil.py` | 为独立方向请求生成探针，执行已预检的差分模板并记录逐列来源 |
+| `acmatch.py` | 使用 `results/acmatch.py` 解码的两组报告恢复有符号复导数 |
 | `native_chain.py` | 原生偏导与显式参数映射的链式组合，保留直接项和缺失项 |
 | `metric_derivatives.py` | 固定端点斜率、归一化比值、复响应 dB/局部相位的导数规则 |
 | `evaluator.py` | 注入物理回调、二阶差分调度、显式方向拉回、逐项回退与来源标记 |
@@ -20,6 +22,10 @@
 指标链式转换也不是第三种求导方式。`__init__.py` 保持轻量，显式从所属模块导入函数。
 
 ## 数值契约
+
+固定电路由 `evaluation/validation.py` 按物理边界选择模板并生成完整探针状态。
+`evaluate_prepared` 直接使用这组状态。独立数学接口 `evaluate` 支持任意线性方向，
+在 `prepare_directions` 中创建同一种请求。两条路径都在求解前拒绝浮点舍入后重合的探针。
 
 - `central_difference(minus, plus, step)` 的两个响应必须分别来自 `x-step` 与 `x+step`；
   输出是差商，不是响应或响应增量。`step` 使用所求参数的实际坐标单位。
