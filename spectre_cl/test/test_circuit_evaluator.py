@@ -245,6 +245,26 @@ class CircuitEvaluatorTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'outside configured bounds'):
             replace(spec, difference=DifferencePolicy(10., scheme='auto')).stencil(2.)
 
+    def test_stencil_rejects_invalid_center_even_if_probes_would_be_legal(self):
+        spec = replace(definition().parameters[0], difference=DifferencePolicy(.1, scheme='forward'))
+        with self.assertRaisesRegex(ValueError, 'Parameter outside configured bounds'):
+            spec.stencil(.95)
+
+    def test_bounds_apply_to_both_methods_and_performance_before_start(self):
+        with CircuitEvaluator(definition(), self.factory) as evaluator:
+            for value in (.9, 4.1):
+                for method, parameters in (('native_chain', ()), ('native_chain', ('x',)),
+                                           ('finite_difference', ('x',))):
+                    with self.subTest(value=value, method=method, parameters=parameters):
+                        with self.assertRaisesRegex(ValueError, 'Parameter outside configured bounds'):
+                            evaluator.evaluate({'x': value}, method=method, parameters=parameters)
+            self.assertEqual(self.providers, [])
+            for value, scheme in ((1., 'forward'), (4., 'backward')):
+                result = evaluator.evaluate({'x': value}, parameters=('x',), method='finite_difference')
+                self.assertEqual(result.metadata['schemes'], {'x': scheme})
+                self.assertAlmostEqual(result.jacobian['f']['x'], 2*value)
+            self.assertEqual(len(self.providers), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

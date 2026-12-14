@@ -84,6 +84,7 @@ class ParameterSpec:
         return value
 
     def stencil(self, value):
+        value = self.check(value)
         policy = self.difference
         if policy is None:
             raise ValueError('No derivative policy configured: '+self.name)
