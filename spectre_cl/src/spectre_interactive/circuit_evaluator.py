@@ -120,6 +120,22 @@ class MetricSpec:
 
 
 @dataclass(frozen=True)
+class DerivativeCapability:
+    """Published candidate pairs, not an assertion of numerical accuracy."""
+
+    method: str
+    parameters: tuple[str, ...]
+    metrics: tuple[str, ...]
+    quality: tuple[str, ...]
+
+    def __post_init__(self):
+        if self.method not in ('native_chain', 'finite_difference'):
+            raise ValueError('Unknown derivative capability method')
+        for key in ('parameters', 'metrics', 'quality'):
+            object.__setattr__(self, key, _names(getattr(self, key), 'Capability '+key))
+
+
+@dataclass(frozen=True)
 class CircuitDefinition:
     name: str
     revision: str
@@ -128,6 +144,7 @@ class CircuitDefinition:
     metrics: tuple[MetricSpec, ...]
     scope: str
     fallback: str | None = None
+    derivative_capabilities: tuple[DerivativeCapability, ...] = ()
 
     def __post_init__(self):
         if any(not isinstance(v, str) or not v.strip() for v in (self.name, self.revision, self.scope)):
@@ -142,6 +159,34 @@ class CircuitDefinition:
             object.__setattr__(self, key, rows)
         if self.fallback not in (None, 'finite_difference'):
             raise ValueError('Only explicit finite_difference fallback is supported')
+        capabilities = tuple(self.derivative_capabilities)
+        parameters = {p.name: p for p in self.parameters}
+        metrics = {m.name for m in self.metrics}
+        pairs = set()
+        for capability in capabilities:
+            if not isinstance(capability, DerivativeCapability):
+                raise TypeError('Invalid derivative capability')
+            if (set(capability.metrics)-metrics or set(capability.parameters)-parameters.keys()
+                    or any(parameters[n].difference is None for n in capability.parameters)):
+                raise ValueError('Capability refers to unknown or non-derivative axes')
+            block = {(capability.method, m, p) for m in capability.metrics for p in capability.parameters}
+            if pairs & block:
+                raise ValueError('Overlapping derivative capabilities')
+            pairs.update(block)
+        object.__setattr__(self, 'derivative_capabilities', capabilities)
+
+    def validate_request(self, *, metrics=None, parameters=(), method='native_chain'):
+        """Validate named selections without owning a solver or a runtime state."""
+        if method not in ('native_chain', 'finite_difference'):
+            raise ValueError('Unknown derivative method')
+        rows = _names(tuple(m.name for m in self.metrics) if metrics is None else metrics, 'metrics')
+        columns = _names(parameters, 'parameters', empty=True)
+        if set(rows)-{m.name for m in self.metrics} or set(columns)-{p.name for p in self.parameters}:
+            raise ValueError('Unknown metric/derivative parameter')
+        supported = {(c.method, m, p) for c in self.derivative_capabilities for m in c.metrics for p in c.parameters}
+        if any((method, m, p) not in supported for m in rows for p in columns):
+            raise ValueError('Requested derivative capability is not published')
+        return rows, columns
 
     @property
     def fingerprint(self):
@@ -198,6 +243,8 @@ class CircuitEvaluator:
         parameters = _names(parameters, 'parameters', empty=True)
         if set(metrics)-self._metrics.keys() or set(parameters)-self._parameters.keys():
             raise ValueError('Unknown metric/derivative parameter')
+        if self.definition.derivative_capabilities:
+            self.definition.validate_request(metrics=metrics, parameters=parameters, method=method)
         steps, schemes, probes = {}, {}, []
         for name in parameters:
             spec = self._parameters[name]

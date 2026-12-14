@@ -331,7 +331,7 @@ with CircuitEvaluator(definition, provider_factory) as evaluator:
 
 ## 5. 电路定义与优化问题配置收敛计划
 
-状态：计划，2026-12-14。此节不表示配置加载器和下游文件已完成迁移。
+状态：分阶段实施，2026-12-14；S1/S2已完成，S3及之后尚未实施，不表示下游配置已迁移。
 执行清单分别进入两仓根TODO，本节只维护目标边界、阶段门槛与提交规则。
 
 ### 5.1 目标归属
@@ -414,3 +414,19 @@ S2复用CircuitDefinition，新增无仿真定义读取和按指标/参数块声
 能力表示可请求候选数值而非准确性认证，质量限制必须同时可读。
 本机公开Python组件94项、私有材料343项通过；下游相关切片470通过/25个既有失败，
 包含材料身份不符和陈旧测试字段，未自动刷新身份或跳过测试。本记录不是全量门禁通过声明。
+
+### 5.6 S2只读定义契约
+
+2026-12-14已实现 `service.read_circuit_definition(configuration, expected_definition_id=None)`，
+复用不可变CircuitDefinition及参数/指标类型；无评估所有者、运行目录或仿真进程。
+配方需发布read_definition，不支持时明确报错，不从创建会话或读取下游profile兜底。
+源文件哈希读取属于身份校验，不调用仿真器解释/编译模型；私有模型缺失明确拒绝。
+
+DerivativeCapability按method、指标行与参数列声明候选范围和quality，同一方法的求导对不重复覆盖，
+声明参与fingerprint。validate_request在读取阶段即可拒绝未知轴/未发布对；质量告警不等于禁用候选数据。
+open_circuit增加expected_definition_id核对，会话提供方在懒启动前再次核对源文件快照。
+只读与会话使用同一配方定义构造，避免两套参数底表。
+
+下游增加独立read_physical_definition客户端，强制显式锁定期望身份，委托上游检查能力；
+未启用到旧profile加载器，不解析网表、PDK，不增加兼容分支。S3正式配置切换仍未实施。
+通用测试、私有材料测试及下游真实只读装配分别验证；数值求解与完整训练闭环不属于本阶段验收。

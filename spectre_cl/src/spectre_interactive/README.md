@@ -13,6 +13,36 @@
 正式下游通过 `service.open_circuit` 提交完整物理参数状态，不再传入解析回调；
 固定网表、指标公式和求导配方由可选私有 `external/evaluators/` 管理。
 
+## 无仿真电路定义
+
+`service.read_circuit_definition(configuration, expected_definition_id=None)`读取发布的不可变
+`CircuitDefinition`，不创建评估所有者、运行目录或Spectre进程。配方负责实现无副作用的
+`read_definition(path)`；未发布只读能力的配方明确报错，不临时打开会话或解析旧下游profile兜底。
+材料/模型缺失或来源校验失败向上传播；核对来源可能读取文件内容计算hash，不等于启动模型解析/编译。
+
+```python
+from src.spectre_interactive.service import read_circuit_definition, open_circuit
+
+definition = read_circuit_definition(config_path)
+state = {p.name: p.default for p in definition.parameters}
+with open_circuit(config_path, run_dir, sensitivity=False,
+                  expected_definition_id=definition.fingerprint) as circuit:
+    values = circuit.evaluate(state, sensitivity=False)
+```
+
+`parameters`包含物理默认值、单位、类型、合法域及差分策略；`metrics`包含单位和测量定义。
+`derivative_capabilities`是不可变 `DerivativeCapability(method, parameters, metrics, quality)` 块，
+每块声明一组“指标行×参数列”的候选求导范围与质量限制，同方法块不能重复覆盖同一项。
+能力不代表数值准确性通过；质量告警不自动禁止候选数据请求。声明参与definition.fingerprint。
+`definition.validate_request(metrics=None, parameters=(), method='native_chain')`在无会话状态下检查请求，
+未知名称或未发布求导对明确拒绝；参数为空表示只检查性能项。不从差分步长反推原生能力。
+没有发布能力块的旧配方不能通过此方法验证求导，但其既有底层求解入口并未因此自动迁移。
+
+首次检查可不锁定身份；正式消费应保存期望fingerprint，再通过读取和open的
+`expected_definition_id`参数核对。身份不符关闭尚未启动的所有者并报错，不自动刷新。
+具体配方还需在懒启动时再次核对来源，避免读取定义后材料改变。
+本阶段只增加读取/声明契约，尚未把下游完整物理配置替换成薄优化问题配置；私有支持范围见配方README。
+
 ## 当前状态
 
 - 状态：`canonical_only`
