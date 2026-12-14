@@ -8,28 +8,25 @@
 VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vscode/`，
 包含原组件的 Conda 环境管理设置；Python 解释器按本机环境选择。
 
-## 能力与边界
+## 固定电路评估
 
-- `GenericEvaluator`：批量提交参数状态，按输入顺序返回解析结果。
-- `PhysicalEvaluator`：复用同一执行池，返回结构化物理性能与可选 MOS 工作点，分别报告执行结果缺失、解析失败和工作点缺失。
-- `DaemonPool` / `SpectreDaemon`：常驻进程、并发 worker、工作目录隔离与生命周期管理。
-- PSFASCII / libpsf reader：通用结果读取。
-- `metric_primitives` / `task_library`：数学指标原语与结果读取 helper。
-- `profile_runner`：加载共享材料中的电路级 profile。
-- `sensitivity/`：差分求导与原生偏导链式组合、通用指标导数原语；不包含电路模型装配。
-- `CircuitEvaluator`：固定配置的可选性能/物理参数Jacobian入口，懒启动提供方、完整请求互斥、
-  预设差分与原生链托底、输入恢复及顺序批次；电路提供方显式注入，不自动导入实验配方。
+从包根读取物理定义，按任务打开服务，在样本循环外管理会话。
 
-电路业务指标放在 SPICEUnion 根 `external/profiles/`；算法、优化策略与实验决策
-属于 `yield_opt` 等调用方。本组件并非 `bindings/python/` 的 pybind11 binding，
-本次归并不替换任何实现，也不改变现有 `spiceunion` 发布包。
+```python
+from src.spectre_interactive import read_circuit_definition, open_circuit
 
-本组件提供指标提取的通用原语和回调机制，不定义优化目标、penalty 或良率分析算法。
-下游物理评估推荐 `PhysicalEvaluator.run(states, parse_func, operating_point_devices=...)`，
-返回保序的 `PhysicalEvaluation` 列表；底层 `GenericEvaluator.run(states, parse_func)`
-仍返回任意解析结果，单项失败可能为 `None`。启动与清理错误可抛异常。
-这两类入口均不同于 C++/binding 的状态和 ResultIR，
-统一维护不表示两条路径已经统一运行时或失败语义。
+definition = read_circuit_definition(configuration)
+with open_circuit(configuration, output, sensitivity=True, method=method,
+                  expected_definition_id=definition.fingerprint) as circuit:
+    for state in states:
+        result = circuit.evaluate(state, sensitivity=True, parameters=columns)
+```
+
+- `configuration` 指向私有配方，`output` 使用新的运行目录。`state` 包含完整物理参数。
+- 仅性能任务在打开和请求时均指定 `sensitivity=False`，请求省略 `parameters`。
+- 配方声明可选的 `native_chain`、`finite_difference` 及求导列。检查结果的 `status` 和质量标记。
+- `core/` 定义物理类型，`evaluation/` 校验请求并约定配方协议，`circuit_evaluator.py` 管理一次请求的生命周期。
+- `GenericEvaluator`、`PhysicalEvaluator` 和 daemon 池仍供独立回调任务使用，失败语义见实现说明。
 
 下游责任边界见主文档中的
 [Python Spectre 组件与下游契约](../doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md)，
@@ -79,14 +76,11 @@ VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vsco
 
 ```bash
 conda activate design_automation
-PYTHONPATH="$PWD/spectre_cl" python -c 'from src.spectre_interactive.generic_evaluator import GenericEvaluator; print(GenericEvaluator)'
+PYTHONPATH="$PWD/spectre_cl" python -c 'from src.spectre_interactive import open_circuit, read_circuit_definition'
 ```
 
-`yield_opt` 当前通过 `<SPICEUnion>/spectre_cl` 加载
-`src.spectre_interactive.*`，通过 `<SPICEUnion>/external/profiles` 加载 profile；
-当前物理性能/工作点接入使用 `PhysicalEvaluator`，规格、参数化、概率、预算和证据归档
-由下游维护；既有有限扰动响应不自动变成导数。具体电路原生提供方尚未发布为独立正式profile。
-固定配置入口的首版通用协议已落地，具体电路仍须发布并验收提供方；不表示已有训练路径迁移。
+`yield_opt` 通过源码路径加载服务。装配时由 SPICEUnion 读取 `external/evaluators/` 私有配方，
+配方调用 `external/profiles/` 提取指标。下游维护规格、参数化、概率、预算和证据归档。
 组件不要求调用方访问任何 Git 元数据。
 组件尚不包含在 SPICEUnion wheel/sdist 中，以上入口需要源码检出。
 

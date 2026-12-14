@@ -1,53 +1,12 @@
 """Directional Jacobians with explicit, cell-selective difference fallback."""
 
-from dataclasses import dataclass, field
-from numbers import Real
 import time
 
-from ._numeric import finite_scalar, positive_step
+from ..core.result import JacobianResult, validate_result
+from ..core.values import finite_real
+from ._numeric import positive_step
 from .finite_difference import central_difference, forward_difference_second_order
 from .native_chain import combine_partials
-
-
-@dataclass
-class JacobianResult:
-    values: dict
-    jacobian: dict
-    status: dict
-    method: str
-    metadata: dict = field(default_factory=dict)
-
-    @property
-    def complete(self):
-        return all(v is not None for v in self.values.values()) and all(
-            s == "complete" for row in self.status.values() for s in row.values())
-
-
-def _real(value, name):
-    if not isinstance(value, Real):
-        raise ValueError(name+" must be real")
-    return finite_scalar(value, name)
-
-
-def validate_result(result, metrics, parameters):
-    if not isinstance(result, JacobianResult):
-        raise TypeError("Provider must return JacobianResult")
-    if set(result.values) != set(metrics) or set(result.jacobian) != set(metrics) or set(result.status) != set(metrics):
-        raise ValueError("Provider metric axes differ")
-    for metric in metrics:
-        if result.values[metric] is not None:
-            _real(result.values[metric], metric)
-        if set(result.jacobian[metric]) != set(parameters) or set(result.status[metric]) != set(parameters):
-            raise ValueError("Provider parameter axes differ")
-        for parameter in parameters:
-            value, status = result.jacobian[metric][parameter], result.status[metric][parameter]
-            if not isinstance(status, str) or not status:
-                raise ValueError("Derivative status must be explicit")
-            if status == "complete":
-                _real(result.values[metric], metric)
-                _real(value, metric+":"+parameter)
-            elif value is not None:
-                raise ValueError("Unavailable derivatives must be None, not a diagnostic value")
 
 
 class SensitivityEvaluator:
@@ -69,7 +28,7 @@ class SensitivityEvaluator:
             raise ValueError("Only finite_difference and native_chain are supported")
         if fallback not in (None, "finite_difference") or (fallback and method != "native_chain"):
             raise ValueError("Only native_chain can explicitly fall back to finite_difference")
-        state = {name: _real(v, name) for name, v in state.items()}
+        state = {name: finite_real(v, name) for name, v in state.items()}
         if not state or any(not isinstance(n, str) or not n for n in state):
             raise ValueError("State needs nonempty physical parameter names")
         if isinstance(metrics, str):
@@ -79,7 +38,7 @@ class SensitivityEvaluator:
             raise ValueError("Metrics must be nonempty and unique")
         if not directions or any(not isinstance(n, str) or not n for n in directions):
             raise ValueError("Directions must have nonempty names")
-        directions = {n: {p: _real(c, n+":"+p) for p, c in row.items()} for n, row in directions.items()}
+        directions = {n: {p: finite_real(c, n+":"+p) for p, c in row.items()} for n, row in directions.items()}
         for row in directions.values():
             if not row or set(row)-state.keys() or not any(row.values()):
                 raise ValueError("Direction needs nonzero coefficients of known state parameters")
@@ -96,7 +55,7 @@ class SensitivityEvaluator:
             for name, row in directions.items():
                 offsets = {"central": (-1, 1), "forward": (1, 2), "backward": (-1, -2)}[schemes[name]]
                 for offset in offsets:
-                    probe = {p: _real(v+offset*steps[name]*row.get(p, 0.), p) for p, v in state.items()}
+                    probe = {p: finite_real(v+offset*steps[name]*row.get(p, 0.), p) for p, v in state.items()}
                     if any(c and probe[p] == state[p] for p, c in row.items()):
                         raise ValueError("Difference step is below state floating-point resolution")
                     probes[name, offset] = probe
@@ -123,7 +82,7 @@ class SensitivityEvaluator:
                                     {"provider": raw.metadata, "physical_status": raw.status})
         else:
             center = self.performance(dict(state))
-            values = {m: None if center.get(m) is None else _real(center[m], m) for m in metrics}
+            values = {m: None if center.get(m) is None else finite_real(center[m], m) for m in metrics}
             result = JacobianResult(values,
                 {m: dict.fromkeys(directions) for m in metrics},
                 {m: dict.fromkeys(directions, "not_evaluated") for m in metrics}, method)
@@ -138,7 +97,7 @@ class SensitivityEvaluator:
             for row in responses.values():
                 for m in metrics:
                     if row.get(m) is not None:
-                        _real(row[m], m)
+                        finite_real(row[m], m)
             stencil_jacobian = {m: {} for m in metrics}
             for metric in metrics:
                 for name in needed:

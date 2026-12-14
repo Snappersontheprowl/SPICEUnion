@@ -41,7 +41,8 @@ with open_circuit(config_path, run_dir, sensitivity=False,
 首次检查可不锁定身份；正式消费应保存期望fingerprint，再通过读取和open的
 `expected_definition_id`参数核对。身份不符关闭尚未启动的所有者并报错，不自动刷新。
 具体配方还需在懒启动时再次核对来源，避免读取定义后材料改变。
-本阶段只增加读取/声明契约，尚未把下游完整物理配置替换成薄优化问题配置；私有支持范围见配方README。
+包根直接导出服务函数、`CircuitService`、`CircuitDefinition`、`JacobianResult` 和 `ResourceLimitError`。
+`service.py` 实现公开调用，配方从 `circuit_evaluator` 取得构造类型。两侧使用同一份物理定义与结果类型。
 
 ## 当前状态
 

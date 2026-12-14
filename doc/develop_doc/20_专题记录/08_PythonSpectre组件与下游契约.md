@@ -1,6 +1,6 @@
 # Python Spectre 组件与下游契约
 
-状态：active；最后核对：2026-12-13。
+状态：active；最后核对：2026-12-14。
 范围：Python + Spectre 固定电路评估与yield_opt源码接入，不涉及C++或wheel接口统一。
 
 ## 1. 职责边界
@@ -17,10 +17,14 @@
 
 ## 2. 正式交互
 
-入口为 src.spectre_interactive.service.open_circuit，代码位于
-[spectre_cl](../../../spectre_cl/src/spectre_interactive/service.py)。
+源码组件的[包根](../../../spectre_cl/src/spectre_interactive/__init__.py)公开读定义和打开服务两个函数。
+[service.py](../../../spectre_cl/src/spectre_interactive/service.py)提供唯一实现，现有下游源码导入仍指向它。
+代码分层 S1 将定义、预检后的请求和命名结果放在 `core/`，提供方协议与预检在 `evaluation/`。
+调用方继续传入状态和关键字参数。
 
 ```python
+from src.spectre_interactive import open_circuit
+
 with open_circuit(configuration, output, sensitivity=True, max_workers=8) as circuit:
     result = circuit.evaluate(physical_state, sensitivity=True, parameters=physical_columns)
     values = circuit.evaluate(physical_state, sensitivity=False)

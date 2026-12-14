@@ -5,10 +5,11 @@ import json
 from pathlib import Path
 import re
 import threading
-from collections.abc import Mapping
 
 from .resources import validate_workers
-from .circuit_evaluator import CircuitDefinition
+from .core.definition import CircuitDefinition
+from .core.result import JacobianResult
+from .evaluation.validation import validate_service_request
 
 
 class CircuitService:
@@ -23,24 +24,12 @@ class CircuitService:
         return self.evaluator.definition
 
     def evaluate(self, state, *, sensitivity, metrics=None, parameters=(), method=None,
-                 operating_point_devices=()):
-        if type(sensitivity) is not bool:
-            raise TypeError('sensitivity must be an explicit boolean')
-        if sensitivity and not self.sensitivity:
-            raise ValueError('This owner was opened for performance only')
-        if sensitivity != bool(parameters):
-            raise ValueError('Sensitivity requests require columns; performance requests forbid columns')
-        method = method or self.method
-        if sensitivity and method == 'native_chain' and self.method != 'native_chain':
-            raise ValueError('This owner was prepared for finite differences, not native derivatives')
-        if not isinstance(state, Mapping) or set(state) != {p.name for p in self.definition.parameters}:
-            raise ValueError('Submit a complete physical parameter state')
-        if (not isinstance(operating_point_devices, (tuple, list))
-                or any(not isinstance(name, str) or not name for name in operating_point_devices)
-                or len(set(operating_point_devices)) != len(operating_point_devices)):
-            raise ValueError('Operating-point devices must be unique names')
-        if operating_point_devices and sensitivity:
-            raise ValueError('Operating-point extraction requires a performance-only request')
+                 operating_point_devices=()) -> JacobianResult:
+        method = validate_service_request(
+            self.definition, state, sensitivity=sensitivity, parameters=parameters,
+            method=method, operating_point_devices=operating_point_devices,
+            enabled=self.sensitivity, default_method=self.method,
+        )
         with self._lock:
             result = self.evaluator.evaluate(state, metrics=metrics, parameters=parameters, method=method)
             if operating_point_devices:
@@ -94,7 +83,7 @@ def _check_identity(definition, expected):
     return definition
 
 
-def read_circuit_definition(configuration, *, expected_definition_id=None):
+def read_circuit_definition(configuration, *, expected_definition_id=None) -> CircuitDefinition:
     """Read and verify physical declarations without allocating a solver owner."""
     path, module = _recipe(configuration)
     reader = getattr(module, 'read_definition', None)
@@ -104,7 +93,7 @@ def read_circuit_definition(configuration, *, expected_definition_id=None):
 
 
 def open_circuit(configuration, output, *, sensitivity, max_workers=8, method='native_chain',
-                 expected_definition_id=None):
+                 expected_definition_id=None) -> CircuitService:
     """Load a project-owned recipe, never a caller-supplied parser or algorithm."""
     if type(sensitivity) is not bool:
         raise TypeError('sensitivity must be an explicit boolean')

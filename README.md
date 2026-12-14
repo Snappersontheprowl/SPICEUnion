@@ -69,12 +69,10 @@ Simulation
   -> read signals
 ```
 
-The maintained Python Spectre component provides a separate
-`PhysicalEvaluator.run(states, parse_func, operating_point_devices=...)` path
-for structured physical results and optional MOS operating points. It reuses
-`GenericEvaluator`, its daemon pool and result readers; specification checks and
-optimization policy stay with callers. Both paths belong to SPICEUnion;
-neither currently delegates its execution to the other.
+The Python Spectre source package exposes `read_circuit_definition` and
+`open_circuit` from `src.spectre_interactive`. A reusable session accepts
+complete physical states and returns named metrics and optional derivatives.
+Circuit recipes own measurement rules. Callers own specifications and optimization.
 
 Internal execution path:
 
@@ -127,12 +125,10 @@ ParameterState batch
 
 **Python Spectre component**
 
-- `spectre_cl/src/spectre_interactive/`: `GenericEvaluator`, daemon lifecycle,
-  worker isolation, PSF readers, metric primitives, and profile loading;
-- maintained and versioned with SPICEUnion, preserving existing downstream
-  imports and call contracts;
-- circuit-specific recipes live in the optional private `external/profiles/` submodule or the caller;
-  optimizers, objectives, and yield-analysis algorithms remain downstream.
+- `spectre_cl/src/spectre_interactive/` owns physical evaluation, process limits,
+  persistent Spectre sessions, PSF readers and sensitivity calculations.
+- The optional private `external/` submodule provides circuit recipes and metrics.
+- Existing callback-based workers remain in use for separate low-level tasks.
 
 Optional third-party reference projects are pinned as Git submodules under
 `spectre_cl/refer_projects/`. They are not build/runtime dependencies;
@@ -213,11 +209,9 @@ do not require private materials. Authorized maintainers should follow the
 [private-materials guide](doc/usage/private_materials.md) (Simplified Chinese)
 to initialize them on demand, rather than recursively cloning all submodules.
 
-The Python Spectre component under `spectre_cl/` is maintained in this
-repository, without a separate Git repository. Its source, tests, and docs are
-versioned here; existing module paths and `GenericEvaluator` APIs remain
-available to downstream callers such as `yield_opt`. It is not the
-`spiceunion` pybind11 binding and is not bundled in current wheels/sdists.
+The source-only Python Spectre component under `spectre_cl/` is maintained in this
+repository. Downstream clients such as `yield_opt` use its physical evaluation
+service. The separate pybind11 distribution excludes this component.
 See the [component guide](spectre_cl/README.md) (Simplified Chinese).
 
 `SPICEUNION_SPECTRE_MATERIALS_DIR` defaults to the SPICEUnion root, not
