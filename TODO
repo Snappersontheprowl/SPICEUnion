@@ -70,6 +70,10 @@
 
 ## 暂缓池
 
+- [ ] 统一 Python 包与 `spiceunion` 命名空间。待下游需要同时调用 C++ 多仿真器后端和
+      Python Spectre 电路服务时，评估从同一入口使用 `Simulation`、`read_circuit_definition`
+      和 `open_circuit`，再决定是否合并发行包。保留后端独立实现和私有材料边界。
+      暂缓期间沿用 `spiceunion` 与 `spiceunion-spectre` 两个独立包，`yield_opt` 接口不变。
 - [ ] 原生候选数据的准确性专项：AC-01/02、双注入裕度及压差链按后续明确需求改进；
       当前质量失败仅标记，不阻塞完整候选矩阵返回，不将数据齐全写成准确性通过。
       十指标常驻差分仅作独立对照；不重启逐项差分验证来阻塞当前高效流程。
