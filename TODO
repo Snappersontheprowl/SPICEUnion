@@ -7,7 +7,11 @@
 代码分层 S1 至 S5 的职责与验收记录见[专题 08](doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md)。
 
 - [ ] S6 确定独立 Python 包名和安装方式（根项目 spiceunion 已有 C++ 绑定），
-      切换 yield_opt 的源码路径装配，移除临时路径注入，验收干净安装、跨仓契约及真实调用。
+      1. 冻结 13 份定义和 S5 联调基线。发行名 spiceunion-spectre，导入名 spectre_interactive。
+      2. 从 spectre_cl/src 独立构建公开 wheel。私有 external 只在本地可编辑安装，材料和 PDK 留在工作区。
+      3. 组件、私有配方、实验和 yield_opt 统一使用包导入，移除 src 路径注入，保留按需加载。
+      4. 同步 CI、文档、来源指纹和特征引用。检查干净环境、安装内容、跨仓回归与真实性能和灵敏度。
+      5. 收口待办并分别提交，不推送，私有提交未发布前不更新 gitlink。
 
 ### Python Spectre 后续验收
 
