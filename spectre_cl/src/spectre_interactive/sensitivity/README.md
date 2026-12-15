@@ -56,7 +56,7 @@
 ## 显式Jacobian入口
 
 ```python
-from src.spectre_interactive.sensitivity.evaluator import SensitivityEvaluator
+from spectre_interactive.sensitivity.evaluator import SensitivityEvaluator
 
 evaluator = SensitivityEvaluator(performance=performance_callback, native=native_callback)
 result = evaluator.evaluate(
@@ -116,7 +116,7 @@ provider 对已知准确性失败项必须返回不可用状态，而不是有�
 从 SPICEUnion 根目录运行，无需材料、PDK 或 Spectre：
 
 ```bash
-PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test -p 'test_sensitivity*.py'
+python -m unittest discover -s spectre_cl/test -p 'test_sensitivity*.py'
 ```
 
 测试覆盖差商单位、单侧 stencil、实/复链、缺失和已知无效零项、抵消项、指标规则及非法输入。

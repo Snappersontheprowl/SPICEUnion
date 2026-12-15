@@ -21,7 +21,7 @@
 材料/模型缺失或来源校验失败向上传播；核对来源可能读取文件内容计算hash，不等于启动模型解析/编译。
 
 ```python
-from src.spectre_interactive.service import read_circuit_definition, open_circuit
+from spectre_interactive import read_circuit_definition, open_circuit
 
 definition = read_circuit_definition(config_path)
 state = {p.name: p.default for p in definition.parameters}
@@ -99,7 +99,7 @@ with open_circuit(config_path, run_dir, sensitivity=False,
 
 ### 固定电路评估
 
-从 `src.spectre_interactive.circuit_evaluator` 导入 `CircuitEvaluator`、`CircuitDefinition`、
+从 `spectre_interactive.circuit_evaluator` 导入 `CircuitEvaluator`、`CircuitDefinition`、
 `ParameterSpec`、`MetricSpec` 和 `DifferencePolicy`。电路接入方一次声明参数默认值、
 单位/种类、边界、差分策略，指标公式/条件、来源SHA256、版本和有效域。
 `CircuitDefinition`及内部条目不可变，`fingerprint`覆盖这些语义；不自动解析网表或发现PDK。

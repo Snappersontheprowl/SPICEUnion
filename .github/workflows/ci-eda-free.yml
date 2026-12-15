@@ -39,7 +39,6 @@ jobs:
       matrix:
         python-version: ["3.10", "3.12"]
     env:
-      PYTHONPATH: ${{ github.workspace }}/spectre_cl
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Checkout SPICEUnion
@@ -50,8 +49,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install numerical test dependency
-        run: python -m pip install "numpy>=1.24,<3"
+      - name: Install standalone Spectre distribution
+        run: python -m pip install ./spectre_cl
 
       - name: Test Python Spectre component
         run: python -m unittest discover -s spectre_cl/test -v

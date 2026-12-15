@@ -30,7 +30,7 @@ Project responsibilities and non-goals are defined in the
 
 **I use the Python Spectre execution component** (for example, from `yield_opt`):
 
-- see [`spectre_cl/README.md`](spectre_cl/README.md) for its source-checkout
+- see [`spectre_cl/README.md`](spectre_cl/README.md) for its installation steps,
   entry points, dependencies, and downstream contract; it is not part of the
   current `spiceunion` wheel/sdist.
 
@@ -69,8 +69,8 @@ Simulation
   -> read signals
 ```
 
-The Python Spectre source package exposes `read_circuit_definition` and
-`open_circuit` from `src.spectre_interactive`. A reusable session accepts
+The independent `spiceunion-spectre` package exposes `read_circuit_definition` and
+`open_circuit` from `spectre_interactive`. A reusable session accepts
 complete physical states and returns named metrics and optional derivatives.
 Circuit recipes own measurement rules. Callers own specifications and optimization.
 
@@ -146,7 +146,7 @@ src/session/     Spectre / Ngspice session backends
 src/parse/       ResultIR helpers and optional libpsf backend
 src/toolchain/   simulator discovery / version probing
 bindings/python/ optional pybind11 bindings
-spectre_cl/      maintained Python Spectre execution component (source checkout only)
+spectre_cl/      maintained Python Spectre execution component (spiceunion-spectre)
 external/        optional private materials submodule (PDK stays local)
 tests/           GoogleTest suites and fixtures
 doc/             end-user guide + internal development docs (Simplified Chinese mostly)
@@ -209,8 +209,7 @@ do not require private materials. Authorized maintainers should follow the
 [private-materials guide](doc/usage/private_materials.md) (Simplified Chinese)
 to initialize them on demand, rather than recursively cloning all submodules.
 
-The source-only Python Spectre component under `spectre_cl/` is maintained in this
-repository. Downstream clients such as `yield_opt` use its physical evaluation
+Install the standalone Python Spectre package with `python -m pip install ./spectre_cl`. Downstream clients such as `yield_opt` use its physical evaluation
 service. The separate pybind11 distribution excludes this component.
 See the [component guide](spectre_cl/README.md) (Simplified Chinese).
 
@@ -230,7 +229,8 @@ repository; see the private-materials guide for the CI boundary.
 After initializing the private materials, run profile tests from the SPICEUnion root:
 
 ```bash
-PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
+python -m pip install -e "./spectre_cl[binary]" -e "./external[experiments]"
+python -m unittest discover -s external/tests
 python external/evaluators/bgr_amp/netlists/sweep_design.py --help
 ```
 
@@ -240,7 +240,8 @@ environment is named `design_automation`. Sweep outputs go to
 private materials:
 
 ```bash
-PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test
+python -m pip install ./spectre_cl
+python -m unittest discover -s spectre_cl/test
 ```
 
 ### Python quick check (after building the `python` preset)
@@ -317,7 +318,7 @@ start at `doc/develop_doc/README.md`:
 - Python bindings currently cover workflow + result reading; starting
   simulations from Python is supported through `Simulation`;
 - the Python Spectre service has its own physical-state API and failure
-  semantics. It is available from source only. MATLAB bindings and a formal
+  semantics. It builds its own wheel from `spectre_cl/`. MATLAB bindings and a formal
   C ABI are not implemented.
 - PyPI releases are available (current `spiceunion` 0.2.0, default wheel without
   libpsf); performance numbers are not yet systematically measured.

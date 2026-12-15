@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from src.spectre_interactive.session import InteractiveSession
+from spectre_interactive.session import InteractiveSession
 
 
 class WorkspaceLifecycleTest(unittest.TestCase):
@@ -29,7 +29,7 @@ class WorkspaceLifecycleTest(unittest.TestCase):
 
     def test_launch_failure_releases_slot_and_preserves_evidence(self):
         session = InteractiveSession(self.deck, self.root/'session')
-        with patch('src.spectre_interactive.runtime.process.subprocess.Popen',
+        with patch('spectre_interactive.runtime.process.subprocess.Popen',
                    side_effect=OSError('launch failed')) as launch:
             with self.assertRaisesRegex(OSError, 'launch failed'):
                 session.start()

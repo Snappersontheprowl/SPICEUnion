@@ -5,11 +5,11 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
-from src.spectre_interactive.circuit_evaluator import (
+from spectre_interactive.circuit_evaluator import (
     CircuitDefinition, CircuitEvaluator, DifferencePolicy, MetricSpec, ParameterSpec,
 )
-from src.spectre_interactive.resources import MAX_SPECTRE_PROCESSES, ProcessSlot, validate_workers
-from src.spectre_interactive.service import CircuitService, open_circuit
+from spectre_interactive.resources import MAX_SPECTRE_PROCESSES, ProcessSlot, validate_workers
+from spectre_interactive.service import CircuitService, open_circuit
 
 
 class CircuitServiceTests(unittest.TestCase):
@@ -81,7 +81,7 @@ class CircuitServiceTests(unittest.TestCase):
 
     def test_process_slots_are_bounded_and_reusable(self):
         with tempfile.TemporaryDirectory() as directory, patch(
-                'src.spectre_interactive.resources.tempfile.gettempdir', return_value=directory):
+                'spectre_interactive.resources.tempfile.gettempdir', return_value=directory):
             self._check_slots()
 
     def _check_slots(self):
@@ -91,7 +91,7 @@ class CircuitServiceTests(unittest.TestCase):
                 slot.acquire()
             script = '''
 import tempfile, sys
-from src.spectre_interactive.resources import ProcessSlot, ResourceLimitError
+from spectre_interactive.resources import ProcessSlot, ResourceLimitError
 tempfile.tempdir = sys.argv[1]
 try:
     ProcessSlot().acquire()

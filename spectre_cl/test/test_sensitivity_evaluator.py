@@ -2,7 +2,7 @@
 
 import unittest
 
-from src.spectre_interactive.sensitivity.evaluator import JacobianResult, SensitivityEvaluator
+from spectre_interactive.sensitivity.evaluator import JacobianResult, SensitivityEvaluator
 
 
 class SensitivityEvaluatorTest(unittest.TestCase):

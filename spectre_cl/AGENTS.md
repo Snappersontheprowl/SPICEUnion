@@ -22,8 +22,10 @@
 - 以下命令均在 SPICEUnion 根目录执行：
 
 ```bash
-PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test
-PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
+python -m pip install ./spectre_cl
+python -m unittest discover -s spectre_cl/test
+python -m pip install -e "./spectre_cl[binary]" -e "./external[experiments]"
+python -m unittest discover -s external/tests
 ```
 
 - 先做 Python 层测试；`spectre`、网表与 PDK 可用后再做真实仿真。

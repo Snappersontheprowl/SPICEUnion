@@ -5,11 +5,11 @@ import subprocess
 import sys
 import unittest
 
-from src import spectre_interactive as api
-from src.spectre_interactive import circuit_evaluator as recipes
-from src.spectre_interactive import service
-from src.spectre_interactive.evaluation.validation import prepare_batch
-from src.spectre_interactive.sensitivity import evaluator as sensitivity
+import spectre_interactive as api
+from spectre_interactive import circuit_evaluator as recipes
+from spectre_interactive import service
+from spectre_interactive.evaluation.validation import prepare_batch
+from spectre_interactive.sensitivity import evaluator as sensitivity
 
 
 class PublicApiTests(unittest.TestCase):
@@ -24,12 +24,12 @@ class PublicApiTests(unittest.TestCase):
     def test_import_does_not_load_materials_or_solver(self):
         script = """
 import sys
-from src.spectre_interactive import open_circuit, read_circuit_definition
+from spectre_interactive import open_circuit, read_circuit_definition
 assert 'external' not in sys.modules
-assert 'src.spectre_interactive.session' not in sys.modules
+assert 'spectre_interactive.session' not in sys.modules
 assert 'numpy' not in sys.modules
 """
-        subprocess.run([sys.executable, "-S", "-c", script], check=True,
+        subprocess.run([sys.executable, "-I", "-c", script], check=True,
                        cwd=Path(__file__).resolve().parents[1])
 
     def test_definition_identity_survives_module_split(self):

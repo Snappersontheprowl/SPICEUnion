@@ -5,8 +5,8 @@ import threading
 import unittest
 from unittest.mock import Mock, patch
 
-from src.spectre_interactive import CircuitDefinition, open_circuit
-from src.spectre_interactive.circuit_evaluator import CircuitEvaluator, MetricSpec, ParameterSpec
+from spectre_interactive import CircuitDefinition, open_circuit
+from spectre_interactive.circuit_evaluator import CircuitEvaluator, MetricSpec, ParameterSpec
 
 
 class YieldOptContractTest(unittest.TestCase):
@@ -19,7 +19,7 @@ class YieldOptContractTest(unittest.TestCase):
         factory = Mock(return_value=self.provider)
         recipe = Mock()
         recipe.create_evaluator.return_value = CircuitEvaluator(definition, factory)
-        with patch('src.spectre_interactive.service._recipe', return_value=('config', recipe)):
+        with patch('spectre_interactive.service._recipe', return_value=('config', recipe)):
             self.service = open_circuit('config', 'run', sensitivity=False, max_workers=1,
                                         expected_definition_id=definition.fingerprint)
         self.addCleanup(self.service.close)
@@ -75,7 +75,7 @@ class YieldOptContractTest(unittest.TestCase):
             return {'operating_points': {devices[0]: metadata['state']['x']}}
 
         self.provider.performance.side_effect = solve
-        with patch('src.spectre_interactive.operating_point.collect_operating_points', side_effect=read):
+        with patch('spectre_interactive.operating_point.collect_operating_points', side_effect=read):
             results = self.service.evaluate_many(states(), sensitivity=False, operating_point_devices=['M'])
         self.assertEqual(events, [('solve', 1.), ('read', 1.), ('solve', 2.), ('read', 2.)])
         self.assertEqual([r.metadata['operating_points']['M'] for r in results], [1., 2.])

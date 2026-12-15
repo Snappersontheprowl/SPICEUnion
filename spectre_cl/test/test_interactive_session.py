@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from src.spectre_interactive.session import InteractiveSession
+from spectre_interactive.session import InteractiveSession
 
 
 FAKE = r'''
@@ -32,7 +32,7 @@ class InteractiveSessionTest(unittest.TestCase):
 
         def launch(command, **kwargs):
             return real_popen([sys.executable, '-u', '-c', FAKE.replace('FAIL', repr(fail))], **kwargs)
-        return mock.patch('src.spectre_interactive.runtime.process.subprocess.Popen', side_effect=launch)
+        return mock.patch('spectre_interactive.runtime.process.subprocess.Popen', side_effect=launch)
 
     def test_same_pid_multiple_states_explicit_close(self):
         with tempfile.TemporaryDirectory() as directory, self.fake_process():
@@ -95,7 +95,7 @@ class InteractiveSessionTest(unittest.TestCase):
             return real_popen([sys.executable, '-u', '-c', FAKE.replace('FAIL', 'False').replace(
                 '.replace("%L", "t")', '.replace("%L", "nil")')], **kwargs)
         with tempfile.TemporaryDirectory() as directory, mock.patch(
-                'src.spectre_interactive.runtime.process.subprocess.Popen', side_effect=launch):
+                'spectre_interactive.runtime.process.subprocess.Popen', side_effect=launch):
             root = Path(directory)
             deck = root/'input.scs'
             deck.write_text('simulator lang=spectre\n')
@@ -208,7 +208,7 @@ class InteractiveSessionTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, self.fake_process(fail=True):
             root = Path(directory)
             with InteractiveSession(root/'input.scs', root/'a') as session:
-                with mock.patch('src.spectre_interactive.runtime.process.shutdown',
+                with mock.patch('spectre_interactive.runtime.process.shutdown',
                                 side_effect=OSError('wait failed')), self.assertLogs(level='ERROR') as logs:
                     with self.assertRaisesRegex(RuntimeError, 'deliberate solver failure'):
                         session.run({})

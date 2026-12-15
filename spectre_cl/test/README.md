@@ -4,11 +4,12 @@
 从 SPICEUnion 根目录回归全部主线测试使用：
 
 ```bash
-PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test
+python -m pip install ./spectre_cl
+python -m unittest discover -s spectre_cl/test
 ```
 
 `ci-eda-free` 的独立 `python-spectre` job 在 Python 3.10 / 3.12 上仅运行本目录，
-只安装 NumPy，不需要真实仿真器、PDK、OCP 或任何子模块。
+安装独立包及其 NumPy 依赖，不需要真实仿真器、PDK、OCP 或任何子模块。
 `external/tests/` 由私有材料仓库独立验证，不在公开 CI 中运行。
 
 主要回归入口
@@ -16,7 +17,7 @@ PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test
 - `test_public_api.py`、`test_circuit_definition.py`、`test_circuit_service.py` 覆盖包根、定义身份与公开调用。
 - `test_circuit_evaluator.py`、`test_sensitivity_evaluator.py` 覆盖生命周期、预检与两种求导方式。
 - `test_interactive_session.py`、`test_psf_ascii_reader.py` 覆盖交互协议与原始记录解码。
-- `test_package_native.py` 检查源码包位置。
+- `test_package_native.py` 在临时工作目录用 Python 隔离模式验证安装、公开入口与导入边界。
 - `test_yield_opt_contract.py` 使用模拟配方验证整批预检、保序与重复状态、逐点工作点读取、失败中止和批次关闭互斥。
 - `test_operating_point.py` 检查器件工作点的格式和必需字段。
 - `test_workspace_lifecycle.py` 检查目录冲突、启动失败、进程退出、超时强杀和回收重试。会话测试还覆盖原始错误保留和异常退出时的配额释放。

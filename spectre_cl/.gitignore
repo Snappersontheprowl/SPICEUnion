@@ -23,3 +23,7 @@ spectre.dc
 *.raw/
 psf/
 results_*/
+
+/build/
+/dist/
+/src/*.egg-info/

@@ -2,21 +2,10 @@
 
 ## 当前活跃待办
 
-### Python Spectre 代码分层（独立于已归档的电路定义收敛）
-
-代码分层 S1 至 S5 的职责与验收记录见[专题 08](doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md)。
-
-- [ ] S6 确定独立 Python 包名和安装方式（根项目 spiceunion 已有 C++ 绑定），
-      1. 冻结 13 份定义和 S5 联调基线。发行名 spiceunion-spectre，导入名 spectre_interactive。
-      2. 从 spectre_cl/src 独立构建公开 wheel。私有 external 只在本地可编辑安装，材料和 PDK 留在工作区。
-      3. 组件、私有配方、实验和 yield_opt 统一使用包导入，移除 src 路径注入，保留按需加载。
-      4. 同步 CI、文档、来源指纹和特征引用。检查干净环境、安装内容、跨仓回归与真实性能和灵敏度。
-      5. 收口待办并分别提交，不推送，私有提交未发布前不更新 gitlink。
-
 ### Python Spectre 后续验收
 
 设计与正式接口：[专题10](doc/develop_doc/20_专题记录/10_PythonSpectre性能与灵敏度评估设计.md)、
-[专题08](doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md)。
+[专题08（代码分层 S1 至 S6 归档）](doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md)。
 物理状态入口、显式性能/原生/差分请求、40进程硬上限及目标LDO下游联调已落地，完成记录见Git。
 电路定义收敛S1至S6归档于专题10第5节，两仓根TODO不再保留其已完成施工项。
 
@@ -49,7 +38,7 @@
 ### 私有材料 CI 收尾
 
 - [ ] 主仓清理后的核心提交获准推送后，在 SPICEUnion-materials 配置 Actions Variable
-      `SPICEUNION_REF` 为包含 sensitivity 子包的公开固定提交，验收私有 `ci-profiles` 的 Python 3.10/3.12。
+      `SPICEUNION_REF` 为包含 spectre_cl/pyproject.toml 的公开固定提交，验收私有 `ci-profiles` 的 Python 3.10/3.12。
       本地通过不等同于远程 job 已运行，未配置时 job 明确跳过。
 - [ ] 将真实材料仿真迁至私有 CI，审查 runner、授权和产物可见性；公开仓库的
       `ci-external` 与 `ci-pypi/package-external` 已限于 private repository 才可运行，

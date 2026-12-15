@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spiceunion-spectre"
+version = "0.1.0"
+description = "Python Spectre sessions, result readers and physical circuit evaluation"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24,<3"]
+
+[project.optional-dependencies]
+binary = ["libpsf>=0.1.4"]
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["spectre_interactive", "spectre_interactive.*"]
+namespaces = false

@@ -65,15 +65,17 @@ scripts/verify_all_presets.sh
 
 要点：
 
-- Python Spectre 的本地入口，以及初始化私有材料后的 profile 入口（先安装 `numpy>=1.24,<3`）：
+- Python Spectre 的本地入口，以及初始化私有材料后的 profile 入口：
 
 ```bash
-PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test -v
-PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests -v
+python -m pip install ./spectre_cl
+python -m unittest discover -s spectre_cl/test -v
+python -m pip install -e "./spectre_cl[binary]" -e "./external[experiments]"
+python -m unittest discover -s external/tests -v
 ```
 
 - `python-spectre` 不依赖 `require-config`、仓库 Variables、Secrets 或参考子模块；
-  它验证源码接入，不表示 Python Spectre 已进入发布包。
+  它安装并验证独立的 `spiceunion-spectre` 包。根目录发布流程仍只发布 `spiceunion`。
 - 私有材料的 `ci-profiles` 在独立 Private 仓库运行；材料接入、双仓提交与推送门禁见
   [私有材料接入](doc/usage/private_materials.md)，公开 CI 不克隆私有材料。
 - OCP checkout 固定到提交；升级时同步 `CMakeLists.txt` 中的

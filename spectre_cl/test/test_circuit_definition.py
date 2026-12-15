@@ -8,10 +8,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from src.spectre_interactive.circuit_evaluator import (
+from spectre_interactive.circuit_evaluator import (
     CircuitDefinition, CircuitEvaluator, DerivativeCapability, DifferencePolicy, MetricSpec, ParameterSpec,
 )
-from src.spectre_interactive.service import read_circuit_definition, open_circuit
+from spectre_interactive.service import read_circuit_definition, open_circuit
 
 
 class CircuitDefinitionTests(unittest.TestCase):
@@ -31,7 +31,7 @@ class CircuitDefinitionTests(unittest.TestCase):
             path.write_text(json.dumps(dict(schema='spiceunion.circuit/1', provider='external.evaluators.synthetic')))
             factory = Mock(side_effect=AssertionError('must not create owner'))
             module = SimpleNamespace(read_definition=Mock(return_value=definition), create_evaluator=factory)
-            with patch('src.spectre_interactive.service.import_module', return_value=module):
+            with patch('spectre_interactive.service.import_module', return_value=module):
                 actual = read_circuit_definition(path, expected_definition_id=definition.fingerprint)
             self.assertIs(actual, definition)
             factory.assert_not_called()
@@ -69,7 +69,7 @@ class CircuitDefinitionTests(unittest.TestCase):
         definition = self.definition()
         evaluator = CircuitEvaluator(definition, Mock(side_effect=AssertionError('no startup')))
         module = SimpleNamespace(read_definition=lambda _: definition, create_evaluator=lambda *a, **k: evaluator)
-        with patch('src.spectre_interactive.service._recipe', return_value=(Path('/synthetic'), module)):
+        with patch('spectre_interactive.service._recipe', return_value=(Path('/synthetic'), module)):
             for expected in ('b'*64, '', True):
                 with self.assertRaises(ValueError):
                     read_circuit_definition('/synthetic', expected_definition_id=expected)
@@ -80,7 +80,7 @@ class CircuitDefinitionTests(unittest.TestCase):
 
     def test_unsupported_recipe_missing_material_and_invalid_type_do_not_fallback(self):
         module = SimpleNamespace(create_evaluator=Mock())
-        with patch('src.spectre_interactive.service._recipe', return_value=(Path('/missing'), module)):
+        with patch('spectre_interactive.service._recipe', return_value=(Path('/missing'), module)):
             with self.assertRaisesRegex(ValueError, 'not published'):
                 read_circuit_definition('/missing')
             module.read_definition = lambda _: None

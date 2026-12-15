@@ -1,7 +1,7 @@
 # Python Spectre 组件与下游契约
 
 状态：active；最后核对：2026-12-15。
-范围：Python + Spectre 固定电路评估与yield_opt源码接入，不涉及C++或wheel接口统一。
+范围：Python + Spectre 固定电路评估与 `yield_opt` 接入。C++ 绑定独立维护。
 
 ## 1. 职责边界
 
@@ -18,11 +18,11 @@
 ## 2. 正式交互
 
 源码组件的[包根](../../../spectre_cl/src/spectre_interactive/__init__.py)公开读定义和打开服务两个函数。
-[service.py](../../../spectre_cl/src/spectre_interactive/service.py)提供唯一实现，现有下游源码导入仍指向它。
+[service.py](../../../spectre_cl/src/spectre_interactive/service.py)提供唯一实现，下游从包根导入。
 调用方传入状态和关键字参数，服务内部负责生成执行计划。
 
 ```python
-from src.spectre_interactive import open_circuit
+from spectre_interactive import open_circuit
 
 with open_circuit(configuration, output, sensitivity=True, max_workers=8) as circuit:
     result = circuit.evaluate(physical_state, sensitivity=True, parameters=physical_columns)
@@ -40,7 +40,6 @@ with open_circuit(configuration, output, sensitivity=True, max_workers=8) as cir
 | 原生偏导组合、差分探针和指标导数 | [sensitivity/](../../../spectre_cl/src/spectre_interactive/sensitivity/) |
 
 物理列差分直接执行已预检的探针，各指标共用同一批状态。工作点读取在评估器锁内完成。
-包名与安装方式留到代码分层 S6 统一处理。
 
 本机通过 yield_opt 连续请求两个 LDO 状态的联合原生导数、一次纯性能和一次单列差分。
 四次调用复用同一份网表内容和 8 个进程，两个原生请求各返回 10 项性能及 1050 项有限导数。
@@ -104,6 +103,16 @@ AMP、BGR_AMP 继续提供纯性能与显式有限差分，原生链仅按已发
 共用提供方的 LDO 六指标另核对 12 项导数。外部 C++ 用例补验了电源支路读取和输出格式识别，
 `external-libpsf` 132 项通过。此处验证迁移等价性，未扩大求导范围。
 
+### 2.6 代码分层 S6（2026-12-15）
+
+- `spectre_cl/pyproject.toml` 构建独立的 `spiceunion-spectre` wheel，导入名为 `spectre_interactive`。
+  公开包可单独使用，不加载 C++ 绑定、私有配方或 PDK。
+- 私有 `external` 只允许本地可编辑安装。下游按需加载，以 `external.PROJECT_ROOT` 解析相对配方路径。
+  不再改写 `sys.path` 或下游 `src.__path__`。迁移目录后重新安装，源码变动后重新核对来源指纹。
+- 本地 Python 3.10 验收对比了 13 份物理定义，除来源身份外内容一致。
+  真实仿真对比覆盖 6 份配方的性能与差分，以及两个设计点的 2,100 项原生导数和质量标记。
+  结果与 S5 一致，仅说明迁移保持现有行为。
+
 ## 3. 生命周期和资源
 
 一个任务长期持有一个所有者；固定网表在准备时建立，正常状态更新不重读或重启。
@@ -135,8 +144,10 @@ SensitivityEvaluator提供原生链、最终指标差分和显式托底调度。
 ## 6. 验证与发布
 
 ```bash
-PYTHONPATH="$PWD/spectre_cl:$PWD" python -m unittest discover -s spectre_cl/test
-PYTHONPATH="$PWD/spectre_cl:$PWD" python -m unittest discover -s external/tests
+python -m pip install ./spectre_cl
+python -m unittest discover -s spectre_cl/test
+python -m pip install -e "./spectre_cl[binary]" -e "./external[experiments]"
+python -m unittest discover -s external/tests
 ```
 
 公开测试验证协议、物理坐标、资源边界与生命周期；材料测试验证具体提供方。

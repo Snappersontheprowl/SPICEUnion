@@ -5,7 +5,7 @@ import unittest
 
 import numpy as np
 
-from src.spectre_interactive.metric_primitives import (
+from spectre_interactive.metric_primitives import (
     box_tempco_ppm_per_unit,
     linear_slope,
     linear_tempco_ppm_per_unit,

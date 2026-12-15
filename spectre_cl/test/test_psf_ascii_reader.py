@@ -3,9 +3,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from src.spectre_interactive.psf_ascii_reader import read_complex_sweep, read_scalar_values, read_vector_values
-from src.spectre_interactive.psf_structures import read_structures, structure_cache
-from src.spectre_interactive.results.acmatch import sigma_traces
+from spectre_interactive.psf_ascii_reader import read_complex_sweep, read_scalar_values, read_vector_values
+from spectre_interactive.psf_structures import read_structures, structure_cache
+from spectre_interactive.results.acmatch import sigma_traces
 
 
 class ComplexSweepReaderTest(unittest.TestCase):

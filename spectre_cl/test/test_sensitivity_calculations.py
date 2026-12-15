@@ -1,18 +1,14 @@
 import cmath
 import math
-from pathlib import Path
-import sys
 import unittest
 
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from src.spectre_interactive.sensitivity.finite_difference import (
+from spectre_interactive.sensitivity.finite_difference import (
     central_difference, forward_difference, forward_difference_second_order,
 )
-from src.spectre_interactive.sensitivity.metric_derivatives import (
+from spectre_interactive.sensitivity.metric_derivatives import (
     db_phase_derivatives, ratio_with_derivative, slope_with_derivative,
 )
-from src.spectre_interactive.sensitivity.native_chain import combine_partials
+from spectre_interactive.sensitivity.native_chain import combine_partials
 
 
 class FiniteDifferenceTest(unittest.TestCase):

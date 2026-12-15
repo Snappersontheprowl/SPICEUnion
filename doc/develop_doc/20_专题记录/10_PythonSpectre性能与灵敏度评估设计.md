@@ -207,7 +207,7 @@ PDK合法域与优化搜索范围分开管理：PDK是事实来源，具体电�
 
 ### 3.1 两仓正式物理接口
 
-公开入口为 `src.spectre_interactive.service.open_circuit`，从可选私有材料
+公开入口为 `spectre_interactive.service.open_circuit`，从可选私有材料
 `external/evaluators/` 装配发布配方；正式提供方不导入 `simulation_experiments` 或yield_opt。
 参数目录和指标公式由SPICEUnion维护；yield_opt保持算法自由变量展开、概率分布、
 规格、数据选择及训练。跨仓请求只包含网表参数状态和数值需求，不包含解析函数。

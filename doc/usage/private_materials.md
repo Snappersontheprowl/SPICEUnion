@@ -25,6 +25,17 @@ GitHub 私有仓库需要授权 SSH key 或其他凭据；公开主仓权限不�
 `external.profiles.load_profile(profile_id)` 查找对应模块。材料专属操作见初始化后的 `external/README.md`。
 `SPICEUNION_SPECTRE_MATERIALS_DIR` 指向包含 `external/` 的上级目录，通常为 SPICEUnion 根。
 
+使用 Python 电路服务时，确认材料版本包含 `external/pyproject.toml`。在调用方环境中从主仓根目录执行
+
+```bash
+python -m pip install -e "./spectre_cl[binary]" -e "./external[experiments]"
+python -I -c 'import external, spectre_interactive as api; print(external.PROJECT_ROOT, api.__file__)'
+```
+
+材料只允许本地可编辑安装。目录迁移后重新安装并检查上面的路径。
+`SPICEUNION_SPECTRE_MATERIALS_DIR` 用于 C++ 侧材料定位，Python 侧通过安装的 `external` 定位。
+如主仓固定版本尚未包含安装入口，需先取得相配的私有提交。
+
 ## 日常提交
 
 分别管理两个仓库：先在 `external/` 提交材料，确认私有远程已包含该提交，再在公开主仓

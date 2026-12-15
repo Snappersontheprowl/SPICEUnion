@@ -6,9 +6,9 @@ import threading
 import time
 import unittest
 
-from src.spectre_interactive.circuit_evaluator import (
+from spectre_interactive.circuit_evaluator import (
     CircuitDefinition, CircuitEvaluator, DifferencePolicy, MetricSpec, ParameterSpec)
-from src.spectre_interactive.sensitivity.evaluator import JacobianResult
+from spectre_interactive.sensitivity.evaluator import JacobianResult
 
 
 def definition(**kwargs):

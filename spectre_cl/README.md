@@ -13,7 +13,7 @@ VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vsco
 从包根读取物理定义，按任务打开服务，在样本循环外管理会话。
 
 ```python
-from src.spectre_interactive import read_circuit_definition, open_circuit
+from spectre_interactive import read_circuit_definition, open_circuit
 
 definition = read_circuit_definition(configuration)
 with open_circuit(configuration, output, sensitivity=True, method=method,
@@ -72,27 +72,35 @@ with open_circuit(configuration, output, sensitivity=True, method=method,
 
 ## 使用与依赖
 
-在 SPICEUnion 根目录使用本机 `design_automation` Python 环境。
-结果计算需要 NumPy；native PSF 读取需要 Python libpsf；真实仿真需要可用的 Spectre、
-合法网表、可访问的 PDK 及正确 include。具体依赖取决于使用的 reader/profile。
+从 SPICEUnion 根目录使用 Python 3.10 及以上版本安装。发行名为 `spiceunion-spectre`，
+导入名为 `spectre_interactive`。它与 C++ 绑定 `spiceunion` 可独立安装或共存。
 
 ```bash
-conda activate design_automation
-PYTHONPATH="$PWD/spectre_cl" python -c 'from src.spectre_interactive import open_circuit, read_circuit_definition'
+python -m pip install ./spectre_cl
+python -I -c 'from spectre_interactive import open_circuit, read_circuit_definition'
 ```
 
-`yield_opt` 通过源码路径加载服务。装配时由 SPICEUnion 读取 `external/evaluators/` 私有配方，
-配方调用 `external/profiles/` 提取指标。下游维护规格、参数化、概率、预算和证据归档。
-组件不要求调用方访问任何 Git 元数据。
-组件尚不包含在 SPICEUnion wheel/sdist 中，以上入口需要源码检出。
+基础安装包含 NumPy 依赖。需要离线安装包时可执行
+`python -m pip wheel --no-deps ./spectre_cl -w local/wheels`。公开 wheel 仅包含通用 Python 实现。
+
+使用私有电路或开发下游时，先[装配材料](../doc/usage/private_materials.md)，再在调用方环境中执行
+
+```bash
+python -m pip install -e "./spectre_cl[binary]" -e "./external[experiments]"
+```
+
+`binary` 为二进制 PSF 读取安装 libpsf，`experiments` 为实验安装 SciPy 和 psutil。
+`external` 仅支持可编辑安装，配方和网表留在检出目录。移动目录后重新安装。
+`yield_opt` 直接导入包根，在装配时校验定义指纹，无需修改 Python 搜索路径。
+真实仿真还需要 Spectre、许可证和可访问的 PDK。
 
 ## 验证
 
 以下命令均在 SPICEUnion 根目录执行；Python 主线测试不启动真实 Spectre：
 
 ```bash
-PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test
-PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
+python -m unittest discover -s spectre_cl/test
+python -m unittest discover -s external/tests
 python external/evaluators/bgr_amp/netlists/sweep_design.py --help
 ```
 

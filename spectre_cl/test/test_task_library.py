@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.spectre_interactive.task_library import (
+from spectre_interactive.task_library import (
     calc_ugbw_and_pm,
     fetch_ac_curves,
     fetch_dc_value,

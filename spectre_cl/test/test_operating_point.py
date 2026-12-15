@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from src.spectre_interactive.operating_point import read_operating_points
+from spectre_interactive.operating_point import read_operating_points
 
 
 OP = '''HEADER
