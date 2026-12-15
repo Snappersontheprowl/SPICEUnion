@@ -237,7 +237,7 @@ worker/run 目录交给该 profile。解析模块的位置由注册表决定。
 直接传给该 profile 的 `extract_metrics_from_raw`，不在通用层解释或过滤选项。
 例如 `bgr_amp_all` 支持 `metric_names=["PM_deg", "GM_dB"]`；可用选项由各 profile
 声明，不支持的选项会报错。BGR 的指标依赖和单项结果用法见
-[profile 说明](../../../external/profiles/bgr_amp_all/README.md)。
+[profile 说明](../../../external/evaluators/bgr_amp/metrics/all/README.md)。
 
 ## `task_library` 使用建议
 

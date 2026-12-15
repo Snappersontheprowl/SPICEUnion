@@ -93,7 +93,7 @@ PYTHONPATH="$PWD/spectre_cl" python -c 'from src.spectre_interactive import open
 ```bash
 PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s spectre_cl/test
 PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
-python external/netlist/BGR_AMP/sweep_design.py --help
+python external/evaluators/bgr_amp/netlists/sweep_design.py --help
 ```
 
 第二条需要有权限并已初始化私有 `external/` 子模块；仅原生工艺表达式对照用例需要本机 PDK，

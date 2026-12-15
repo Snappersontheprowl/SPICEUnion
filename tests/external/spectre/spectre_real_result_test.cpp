@@ -50,10 +50,10 @@ TEST(SpectreRealResultTest, RunsRealAmpDcNetlistAndParsesRealDcResult) {
   const double vos = v_net7.value.value - v_net2.value.value;
   const double idd = -i_v0.value.value;
 
-  // Calibrated from spectre_materials external/profiles/amp_dc:
+  // Calibrated from spectre_materials external/evaluators/amp/metrics/dc:
   // Vos = V(net7) - V(net2), Idd = -I(V0:p).
-  // Real run measured Vos ~= -22.5 uV, Idd ~= 69.66 uA.
-  EXPECT_NEAR(vos, -22.5e-6, 2.0e-6);
+  // The DC deck at reltol=1e-8 gives 0.974 uV. At 1e-10 it gives 0.976 uV.
+  EXPECT_NEAR(vos, 0.974e-6, 0.05e-6);
   EXPECT_NEAR(idd, 69.66e-6, 2.0e-6);
 
   EXPECT_NO_THROW(session.stop(true));

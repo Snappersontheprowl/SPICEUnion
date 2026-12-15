@@ -231,7 +231,7 @@ After initializing the private materials, run profile tests from the SPICEUnion 
 
 ```bash
 PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
-python external/netlist/BGR_AMP/sweep_design.py --help
+python external/evaluators/bgr_amp/netlists/sweep_design.py --help
 ```
 
 These entries require the Python analysis dependencies; the local development

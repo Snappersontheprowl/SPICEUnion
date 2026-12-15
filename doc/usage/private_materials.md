@@ -7,7 +7,7 @@ SPICEUnion 公开仓库维护通用核心、语言绑定、Python Spectre 执行
 电路专属 profile、可复现实验、材料文档及测试。公开 Git 只记录子模块地址和固定提交，不提供其中内容。
 PDK 在材料仓库中也不入库，运行产物统一留在根 `local/runtime/`。
 私有材料不是当前 wheel/sdist 的一部分，也不是默认构建或公共 CI 的前置条件。
-实验材料位于 `external/simulation_experiments/`，与正式 `netlist/`、`profiles/` 分层管理。
+实验材料位于 `external/simulation_experiments/`，与正式 `evaluators/`、解析注册表 `profiles/` 及独立网表 `netlist/` 分层管理。
 它们在私有仓库入库不表示成为稳定用户接口；实验输出继续使用根
 `local/runtime/spectre_try/`，不在公开仓库或材料仓库提交原始运行产物。
 
@@ -21,8 +21,8 @@ git submodule update --init -- external
 ```
 
 GitHub 私有仓库需要授权 SSH key 或其他凭据；公开主仓权限不会自动授予私有材料权限。
-子模块内不再维护主仓的副本，原有路径 `<SPICEUnion>/external/` 和
-`external.profiles.*` 保持不变。材料专属操作见初始化后的 `external/README.md`。
+已发布电路按 `external/evaluators/<电路>/plans/` 选择方案。独立结果解析通过
+`external.profiles.load_profile(profile_id)` 查找对应模块。材料专属操作见初始化后的 `external/README.md`。
 `SPICEUNION_SPECTRE_MATERIALS_DIR` 指向包含 `external/` 的上级目录，通常为 SPICEUnion 根。
 
 ## 日常提交
