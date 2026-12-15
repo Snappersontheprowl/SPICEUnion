@@ -27,11 +27,11 @@ for line in sys.stdin:
 
 
 class InteractiveSessionTest(unittest.TestCase):
-    def fake_process(self, fail=False):
+    def fake_process(self, fail=False, program=FAKE):
         real_popen = subprocess.Popen
 
         def launch(command, **kwargs):
-            return real_popen([sys.executable, '-u', '-c', FAKE.replace('FAIL', repr(fail))], **kwargs)
+            return real_popen([sys.executable, '-u', '-c', program.replace('FAIL', repr(fail))], **kwargs)
         return mock.patch('spectre_interactive.runtime.process.subprocess.Popen', side_effect=launch)
 
     def test_same_pid_multiple_states_explicit_close(self):
@@ -74,6 +74,60 @@ class InteractiveSessionTest(unittest.TestCase):
                 session.run({})
             self.assertIsNone(session.pid)
             self.assertIsNotNone(process.poll())
+
+    def test_broken_pipe_preserves_cause_and_releases_slot(self):
+        # Close the child's read end before acknowledging startup, keeping
+        # the process alive to exercise the poll/write race deterministically.
+        program = r"""
+import os, re, sys, time
+print("Entering Skill interactive front end", flush=True)
+marker = re.search(r"SU_[a-f0-9]+_READY", sys.stdin.readline()).group()
+os.close(0)
+print(marker, flush=True)
+time.sleep(10)
+"""
+        with tempfile.TemporaryDirectory() as directory, self.fake_process(program=program):
+            root = Path(directory)
+            deck = root/'input.scs'
+            deck.touch()
+            session = InteractiveSession(deck, root/'session', timeout=2).start()
+            process = session.process
+            with self.assertRaisesRegex(RuntimeError, f'write failed.*pid={process.pid}.*sequence=1') as error:
+                session.run({})
+            self.assertIsInstance(error.exception.__cause__, BrokenPipeError)
+            self.assertIn('transcript.log', str(error.exception))
+            self.assertIsNotNone(process.poll())
+            self.assertFalse(session._reader.is_alive())
+            self.assertIsNone(session._slot.stream)
+            session.close()
+
+    def test_exited_child_and_failed_final_flush_release_slot(self):
+        with tempfile.TemporaryDirectory() as directory, self.fake_process():
+            root = Path(directory)
+            deck = root/'input.scs'
+            deck.touch()
+            session = InteractiveSession(deck, root/'session', timeout=2).start()
+            process = session.process
+            process.kill()
+            code = process.wait(timeout=2)
+            process.stdin.close()
+            process.stdin = mock.Mock()
+            process.stdin.close.side_effect = BrokenPipeError()
+            with self.assertRaisesRegex(RuntimeError, f'pid={process.pid}, returncode={code}, sequence=1'):
+                session.run({})
+            self.assertTrue(process.stdout.closed)
+            self.assertIsNone(session._slot.stream)
+            self.assertIsNone(session.pid)
+
+    def test_transcript_failure_is_not_reported_as_child_exit(self):
+        from spectre_interactive.runtime.process import stream_output
+        session = InteractiveSession('/unused', '/unused')
+        log = mock.Mock()
+        log.write.side_effect = OSError('disk full')
+        stream_output(mock.Mock(stdout=['ready']), log, session._events)
+        with self.assertRaisesRegex(RuntimeError, 'output reader failed.*disk full') as error:
+            session._wait('ready')
+        self.assertIs(error.exception.__cause__, log.write.side_effect)
 
     def test_wait_has_a_real_wall_clock_timeout(self):
         session = InteractiveSession('/unused', '/unused', timeout=.02)

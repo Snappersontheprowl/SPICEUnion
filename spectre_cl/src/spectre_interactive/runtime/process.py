@@ -22,6 +22,8 @@ def stream_output(process, log, events):
             log.write(line)
             log.flush()
             events.put(line)
+    except (OSError, ValueError) as error:
+        events.put(error)
     finally:
         events.put(None)
 
@@ -39,4 +41,9 @@ def shutdown(process, reader):
         reader.join(timeout=2)
     for stream in (process.stdin, process.stdout):
         if stream:
-            stream.close()
+            try:
+                stream.close()
+            except BrokenPipeError:
+                # The child has been reaped. A final buffered flush can still
+                # see EPIPE and must not prevent release of the process slot.
+                pass

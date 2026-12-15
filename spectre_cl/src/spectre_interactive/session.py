@@ -44,6 +44,18 @@ class InteractiveSession:
     def pid(self):
         return None if self.process is None else self.process.pid
 
+    def _transport_error(self, message):
+        code = self.process.poll() if self.process is not None else None
+        return RuntimeError(f"{message} (pid={self.pid}, returncode={code}, "
+                            f"sequence={self._sequence}, log={self.output / 'transcript.log'})")
+
+    def _send(self, command):
+        try:
+            self.process.stdin.write(command)
+            self.process.stdin.flush()
+        except OSError as error:
+            raise self._transport_error(f"Spectre command write failed: {error}") from error
+
     def _wait(self, marker):
         deadline = time.monotonic() + self.timeout
         while True:
@@ -55,7 +67,9 @@ class InteractiveSession:
             except queue.Empty:
                 raise TimeoutError("Spectre response timeout: " + marker) from None
             if line is None:
-                raise RuntimeError("Spectre exited before response: " + marker)
+                raise self._transport_error("Spectre exited before response: " + marker)
+            if isinstance(line, Exception):
+                raise self._transport_error(f"Spectre output reader failed: {line}") from line
             if re.search(r"(?:^|\s)WARNING \(", line):
                 self.warnings.append({'request_sequence': self._sequence, 'message': line.strip()})
                 if self.warning_policy == 'error':
@@ -85,8 +99,7 @@ class InteractiveSession:
                 self._reader.start()
                 self._wait("Entering Skill interactive front end")
                 marker = self._token + "_READY"
-                self.process.stdin.write(f'(progn (setq top (sclGetCircuit "")) (printf "{marker}\\n"))\n')
-                self.process.stdin.flush()
+                self._send(f'(progn (setq top (sclGetCircuit "")) (printf "{marker}\\n"))\n')
                 self._wait(marker)
                 self.startup_seconds = time.perf_counter() - started
             except BaseException:
@@ -113,17 +126,16 @@ class InteractiveSession:
             if self.process is None or self._closing:
                 raise RuntimeError("Spectre session is not running")
             try:
+                self._sequence += 1
                 if self.process.poll() is not None:
-                    raise RuntimeError("Spectre session is not running")
+                    raise self._transport_error("Spectre session is not running")
                 if clear_raw:
                     self._clear_raw()
-                self._sequence += 1
                 marker = f"{self._token}_{self._sequence}"
                 expression = '(sclRun "all")' if analyze and analyses is None else 't'
                 command = updates+'\n'+selected+f'\n(printf "{marker} %L\\n" {expression})\n'
                 started = time.perf_counter()
-                self.process.stdin.write(command)
-                self.process.stdin.flush()
+                self._send(command)
                 response = self._wait(marker)
                 if response != marker + " t":
                     raise RuntimeError("Spectre analysis returned failure: " + response)

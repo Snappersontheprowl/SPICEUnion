@@ -109,3 +109,7 @@ python external/evaluators/bgr_amp/netlists/sweep_design.py --help
 修改执行器时优先回归 `test_interactive_session.py`、`test_workspace_lifecycle.py`、
 `test_yield_opt_contract.py`；真实仿真再核对根 `external/pdk/`。
 运行产物写入根 `local/runtime/` 下的独立目录。关闭会话回收进程，保留运行证据。
+
+常驻配方可在完整请求之间按计划回收进程。评估器和固定网表保持不变，具体上限见配方文档。
+发生断管、输出读取失败或进程提前退出时，检查异常中的 PID、返回码、协议序号和 `transcript.log`。
+返回码为 `None` 表示当时尚未取得退出码。当前评估器停止处理，显式新建评估器才能继续。
