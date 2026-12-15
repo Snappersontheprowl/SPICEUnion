@@ -224,15 +224,14 @@ binary/native PSF，应从这里复用通用读取函数，而不是在 `externa
 
 ## 指标配方加载
 
-这一组负责把仓库内共享 profile 接入执行层。具体 profile 内容仍然属于
-`external/profiles/`。
+这一组负责把仓库内共享 profile 接入执行层。私有材料维护注册信息与电路实现。
 
 ### `profile_runner.py`
 
 仓库内共享 profile 的轻量加载入口。
 
-它负责从 `external.profiles.<profile_id>.extract_metrics` 找到用户层解析逻辑，并把
-worker/run 目录交给该 profile。具体指标仍由 `external/profiles/` 承担。
+它通过私有材料提供的 `external.profiles.load_profile(profile_id)` 按注册 ID 查找解析逻辑，并把
+worker/run 目录交给该 profile。解析模块的位置由注册表决定。
 
 `extract_profile_metrics(profile_id, work_dir, **profile_options)` 会将额外关键字参数
 直接传给该 profile 的 `extract_metrics_from_raw`，不在通用层解释或过滤选项。

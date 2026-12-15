@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib
 from pathlib import Path
 from typing import Any
 
@@ -10,9 +9,10 @@ from .psf_ascii_reader import find_raw_dir
 
 
 def load_profile(profile_id: str):
-    """Load ``external.profiles.<profile_id>.extract_metrics``."""
-    safe_id = profile_id.replace("-", "_")
-    return importlib.import_module(f"external.profiles.{safe_id}.extract_metrics")
+    """Resolve a registered ID only when optional materials are requested."""
+    from external.profiles import load_profile as resolve
+
+    return resolve(profile_id)
 
 
 def extract_profile_metrics(
