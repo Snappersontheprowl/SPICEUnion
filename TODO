@@ -18,9 +18,6 @@
 
 ### 私有灵敏度后续实验
 
-- [ ] 后续提速优先评估 Spectre ACMatch 的内部求解成本，单独核对准确性与吞吐。
-      P1 调度及等资源对照见私有灵敏度对比 SUMMARY 第 14 节。长期吞吐和内存留待稳定性验收。
-
 - [ ] 等资源对比的后续问题：统计AC/裕度路线、历史差分个别异常追溯及长期会话内存；
       DC电阻原生链已完成49列零中心、随机中心和正式完整矩阵恢复补验，未重跑100点。
       证据及后续抽查边界见私有 `external/simulation_experiments/doc/tsmc018/ldo_sensitivity_comparison/SUMMARY.md` 第12节。
