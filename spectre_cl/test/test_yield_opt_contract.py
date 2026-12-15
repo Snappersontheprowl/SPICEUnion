@@ -1,159 +1,84 @@
-import inspect
-import os
-import sys
-import tempfile
+"""Exercise the downstream physical-state contract with a synthetic provider."""
+
+from concurrent.futures import ThreadPoolExecutor
+import threading
 import unittest
+from unittest.mock import Mock, patch
 
-
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-if REPO_ROOT not in sys.path:
-    sys.path.insert(0, REPO_ROOT)
-
-from src.spectre_interactive import daemon_pool
-from src.spectre_interactive import generic_evaluator
-from src.spectre_interactive.generic_evaluator import GenericEvaluator
-
-
-class FakeDaemon:
-    started_work_dirs: list[str] = []
-
-    @classmethod
-    def reset(cls) -> None:
-        cls.started_work_dirs = []
-
-    def __init__(
-        self,
-        worker_id: int,
-        netlist_path: str,
-        work_dir_base: str = "/dev/shm/rose_workers",
-    ):
-        self.worker_id = worker_id
-        self.netlist_path = netlist_path
-        self.work_dir = os.path.join(work_dir_base, f"worker_{worker_id}")
-        self.is_active = False
-
-    def start(self) -> None:
-        self.started_work_dirs.append(self.work_dir)
-        self.is_active = True
-
-    def stop(self) -> None:
-        self.is_active = False
-
-
-class FakePool:
-    last_init_kwargs: dict[str, object] | None = None
-
-    def __init__(
-        self,
-        netlist_path: str,
-        num_workers: int = 16,
-        work_dir_base: str = "/dev/shm/rose_workers",
-        workspace_namespace: str | None = None,
-        keep_workspace: bool = False,
-    ):
-        FakePool.last_init_kwargs = {
-            "netlist_path": netlist_path,
-            "num_workers": num_workers,
-            "work_dir_base": work_dir_base,
-            "workspace_namespace": workspace_namespace,
-            "keep_workspace": keep_workspace,
-        }
-        self.num_workers = num_workers
-        self.workspace_root = os.path.join(work_dir_base, workspace_namespace)
-        self.started = False
-        self.shutdown = False
-        self.evaluate_calls: list[tuple[list[dict[str, float]], object]] = []
-
-    def start_all(self) -> None:
-        self.started = True
-
-    def shutdown_all(self) -> None:
-        self.shutdown = True
-
-    def evaluate_batch(self, states, parse_func):
-        self.evaluate_calls.append((states, parse_func))
-        return [{"status": "ok"} for _ in states]
+from src.spectre_interactive import CircuitDefinition, open_circuit
+from src.spectre_interactive.circuit_evaluator import CircuitEvaluator, MetricSpec, ParameterSpec
 
 
 class YieldOptContractTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self._original_daemon_cls = daemon_pool.SpectreDaemon
-        self._original_pool_cls = generic_evaluator.DaemonPool
-        FakeDaemon.reset()
-        FakePool.last_init_kwargs = None
+    def setUp(self):
+        definition = CircuitDefinition('synthetic', 'dc', 'a'*64,
+            (ParameterSpec('x', 'm', 1.),), (MetricSpec('y', 'V', 'output'),), 'physical')
+        self.provider = Mock()
+        self.provider.snapshot.return_value = {}
+        self.provider.performance.side_effect = lambda state: {'y': 2*state['x']}
+        factory = Mock(return_value=self.provider)
+        recipe = Mock()
+        recipe.create_evaluator.return_value = CircuitEvaluator(definition, factory)
+        with patch('src.spectre_interactive.service._recipe', return_value=('config', recipe)):
+            self.service = open_circuit('config', 'run', sensitivity=False, max_workers=1,
+                                        expected_definition_id=definition.fingerprint)
+        self.addCleanup(self.service.close)
+        factory.assert_not_called()
 
-    def tearDown(self) -> None:
-        daemon_pool.SpectreDaemon = self._original_daemon_cls
-        generic_evaluator.DaemonPool = self._original_pool_cls
+    def test_order_and_duplicates_preserved_with_one_provider(self):
+        for invalid in ('', {}):
+            with self.assertRaises(ValueError):
+                self.service.evaluate_many(invalid, sensitivity=False)
+        self.assertEqual(self.service.evaluate_many([], sensitivity=False), [])
+        self.provider.performance.assert_not_called()
+        states = [{'x': v} for v in (2., 1., 2.)]
+        results = self.service.evaluate_many(states, sensitivity=False)
+        self.assertEqual([r.values['y'] for r in results], [4., 2., 4.])
+        self.assertEqual([r.metadata['request_index'] for r in results], [0, 1, 2])
+        self.assertEqual(self.service.get_stats_snapshot()['provider_starts'], 1)
+        self.assertEqual([c.args[0] for c in self.provider.restore.call_args_list], states)
 
-    def test_expected_symbols_remain_importable_for_yield_opt(self) -> None:
-        self.assertTrue(callable(GenericEvaluator))
-        init_params = list(inspect.signature(GenericEvaluator.__init__).parameters)
-        self.assertIn("netlist_path", init_params)
-        self.assertIn("num_workers", init_params)
-        self.assertIn("workspace_namespace", init_params)
+    def test_parse_failure_stops_dispatch_and_invalidates_owner(self):
+        self.provider.performance.side_effect = [{'y': None}, ValueError('parse failure'), {'y': 3.}]
+        with self.assertRaisesRegex(ValueError, 'parse failure'):
+            self.service.evaluate_many([{'x': 1.}]*3, sensitivity=False)
+        self.provider.close.assert_called_once()
+        with self.assertRaisesRegex(RuntimeError, 'failed'):
+            self.service.evaluate({'x': 2.}, sensitivity=False)
+        self.assertEqual(self.provider.performance.call_count, 2)
 
-    def test_generic_evaluator_accepts_workspace_namespace(self) -> None:
-        generic_evaluator.DaemonPool = FakePool
+    def test_close_waits_between_states_of_one_batch(self):
+        paused, resume, closing = threading.Event(), threading.Event(), threading.Event()
 
-        evaluator = GenericEvaluator(
-            netlist_path="dummy.scs",
-            num_workers=3,
-            workspace_namespace="yield-opt-run-7",
-        )
-        self.addCleanup(evaluator.cleanup)
+        def states():
+            yield {'x': 1.}
+            paused.set()
+            self.assertTrue(resume.wait(3))
+            yield {'x': 2.}
 
-        self.assertIsNotNone(FakePool.last_init_kwargs)
-        self.assertEqual(FakePool.last_init_kwargs["netlist_path"], "dummy.scs")
-        self.assertEqual(FakePool.last_init_kwargs["num_workers"], 3)
-        self.assertEqual(FakePool.last_init_kwargs["workspace_namespace"], "yield-opt-run-7")
-        self.assertFalse(FakePool.last_init_kwargs["keep_workspace"])
+        def close():
+            closing.set()
+            self.service.close()
 
-    def test_generic_evaluator_forwards_explicit_workspace_retention(self) -> None:
-        generic_evaluator.DaemonPool = FakePool
-        evaluator = GenericEvaluator("dummy.scs", keep_workspace=True)
-        self.addCleanup(evaluator.cleanup)
-        self.assertTrue(FakePool.last_init_kwargs["keep_workspace"])
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            batch = pool.submit(self.service.evaluate_many, states(), sensitivity=False)
+            self.assertTrue(paused.wait(3))
+            shutdown = pool.submit(close)
+            try:
+                self.assertTrue(closing.wait(3))
+                self.assertFalse(shutdown.done())
+            finally:
+                resume.set()
+            self.assertEqual(len(batch.result(timeout=3)), 2)
+            shutdown.result(timeout=3)
+        self.provider.close.assert_called_once()
 
-    def test_generic_evaluator_run_keeps_parse_func_contract(self) -> None:
-        generic_evaluator.DaemonPool = FakePool
-        evaluator = GenericEvaluator(netlist_path="dummy.scs", num_workers=2)
-        self.addCleanup(evaluator.cleanup)
-
-        states = [{"wp1": 1.0}, {"wp1": 2.0}]
-
-        def local_parse_func(work_dir: str) -> dict[str, str]:
-            return {"work_dir": work_dir}
-
-        results = evaluator.run(states, parse_func=local_parse_func)
-
-        self.assertEqual(results, [{"status": "ok"}, {"status": "ok"}])
-        self.assertEqual(len(evaluator.pool.evaluate_calls), 1)
-        forwarded_states, forwarded_parse_func = evaluator.pool.evaluate_calls[0]
-        self.assertEqual(forwarded_states, states)
-        self.assertIs(forwarded_parse_func, local_parse_func)
-
-    def test_workspace_namespace_is_reflected_in_worker_directories(self) -> None:
-        daemon_pool.SpectreDaemon = FakeDaemon
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        workspace_base = temporary.name
-
-        evaluator = GenericEvaluator(
-            netlist_path="dummy.scs",
-            num_workers=2,
-            work_dir_base=workspace_base,
-            workspace_namespace="yield_opt_contract",
-        )
-        self.addCleanup(evaluator.cleanup)
-
-        work_dirs = [worker.work_dir for worker in evaluator.pool.workers]
-
-        self.assertEqual(len(work_dirs), 2)
-        for work_dir in work_dirs:
-            self.assertIn("/yield_opt_contract/", work_dir)
-        self.assertEqual(sorted(FakeDaemon.started_work_dirs), sorted(work_dirs))
-
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_failed_cleanup_can_be_retried_without_more_dispatch(self):
+        self.service.evaluate({'x': 1.}, sensitivity=False)
+        self.provider.close.side_effect = [OSError('wait failed'), None]
+        with self.assertRaises(OSError):
+            self.service.close()
+        with self.assertRaisesRegex(RuntimeError, 'failed'):
+            self.service.evaluate({'x': 2.}, sensitivity=False)
+        self.service.close()
+        self.assertEqual(self.provider.close.call_count, 2)

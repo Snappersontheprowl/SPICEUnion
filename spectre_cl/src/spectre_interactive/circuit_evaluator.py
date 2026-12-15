@@ -169,8 +169,10 @@ class CircuitEvaluator:
                 try:
                     if self._provider is not None:
                         self._provider.close()
-                finally:
-                    self._phase = 'closed'
+                except BaseException:
+                    self._phase = 'failed'
+                    raise
+                self._phase = 'closed'
 
     def __enter__(self):
         if self._phase in ('closed', 'failed'):

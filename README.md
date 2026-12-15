@@ -128,7 +128,7 @@ ParameterState batch
 - `spectre_cl/src/spectre_interactive/` owns physical evaluation, process limits,
   persistent Spectre sessions, PSF readers and sensitivity calculations.
 - The optional private `external/` submodule provides circuit recipes and metrics.
-- Existing callback-based workers remain in use for separate low-level tasks.
+- Use `open_circuit` for published circuits and `InteractiveSession` for standalone deck experiments.
 
 Optional third-party reference projects are pinned as Git submodules under
 `spectre_cl/refer_projects/`. They are not build/runtime dependencies;
@@ -316,9 +316,9 @@ start at `doc/develop_doc/README.md`:
   BINPSF parser are not implemented;
 - Python bindings currently cover workflow + result reading; starting
   simulations from Python is supported through `Simulation`;
-- the separate Python Spectre component retains its callback API and failure
-  semantics; it is not the pybind11 binding and is not bundled in current
-  wheels/sdists. MATLAB bindings and a formal C ABI are not implemented;
+- the Python Spectre service has its own physical-state API and failure
+  semantics. It is available from source only. MATLAB bindings and a formal
+  C ABI are not implemented.
 - PyPI releases are available (current `spiceunion` 0.2.0, default wheel without
   libpsf); performance numbers are not yet systematically measured.
 

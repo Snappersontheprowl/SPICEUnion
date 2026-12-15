@@ -1,6 +1,6 @@
 # Python Spectre 组件与下游契约
 
-状态：active；最后核对：2026-12-14。
+状态：active；最后核对：2026-12-15。
 范围：Python + Spectre 固定电路评估与yield_opt源码接入，不涉及C++或wheel接口统一。
 
 ## 1. 职责边界
@@ -40,7 +40,7 @@ with open_circuit(configuration, output, sensitivity=True, max_workers=8) as cir
 | 原生偏导组合、差分探针和指标导数 | [sensitivity/](../../../spectre_cl/src/spectre_interactive/sensitivity/) |
 
 物理列差分直接执行已预检的探针，各指标共用同一批状态。工作点读取在服务锁内完成。
-独立回调任务仍使用原执行器。包名与安装方式留到代码分层 S6 统一处理。
+包名与安装方式留到代码分层 S6 统一处理。
 
 本机通过 yield_opt 连续请求两个 LDO 状态的联合原生导数、一次纯性能和一次单列差分。
 四次调用复用同一份网表内容和 8 个进程，两个原生请求各返回 10 项性能及 1050 项有限导数。
@@ -60,6 +60,19 @@ sensitivity必须显式声明，性能请求不传求导列，灵敏度请求必
 原生和差分仅有native_chain/finite_difference两种方法，不静默回退。
 旧“标称+每轴sigma，返回扰动性能”接口已废弃，不提供兼容转发。
 新工艺训练标签是实际导数，不能沿用旧响应CSV或旧delta模型的标签含义。
+
+### 2.3 代码分层 S3（2026-12-15）
+
+固定电路统一走 `open_circuit`。计时实验从提供方的 `last_timing` 读取最近一次仿真和解析耗时，
+无需接管进程或传入解析函数。独立网表实验直接使用 `InteractiveSession`，脚本负责分析选择和快照。
+原回调执行器、独立进程池与守护进程实现已删除。
+
+- `evaluate_many` 在一个服务锁内按序逐点校验与执行，重复状态保留，空批次不启动。
+  运行异常停止后续项，关闭操作等待整个批次结束。
+- 会话在新工作目录运行，保留日志和 raw。下一次求解可能覆盖 raw，
+  需要逐点证据时先复制。关闭回收进程和配额，回收失败可重试关闭。
+- 验收覆盖工作区冲突、失败中止、子进程退出和超时回收。真实调用抽查了扫参、纯性能计时、
+  联合原生导数和单列差分。物理定义逐项比对后，下游更新受影响的配方指纹。
 
 ## 3. 生命周期和资源
 
@@ -84,8 +97,7 @@ sensitivity必须显式声明，性能请求不传求导列，灵敏度请求必
 
 ## 5. 低层构件
 
-PhysicalEvaluator/GenericEvaluator保留为组件内的批次执行构件，
-不是yield_opt传解析回调的正式边界。PSFASCII/libpsf读取与数学原语独立于电路和算法。
+PSFASCII/libpsf读取与数学原语独立于电路和算法。
 CircuitEvaluator管理固定配置和求导事务；InteractiveSession执行显式分析计划；
 SensitivityEvaluator提供原生链、最终指标差分和显式托底调度。
 接口结构与后续能力设计见[专题10](10_PythonSpectre性能与灵敏度评估设计.md)。

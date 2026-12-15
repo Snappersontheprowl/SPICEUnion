@@ -1,7 +1,7 @@
 # Spectre Python 执行组件
 
 本目录保留既有 `spectre_interactive` 能力，由 **SPICEUnion 统一维护和提交**，
-不是独立 Git 仓库。现有路径、模块名与调用契约不变，下游无需因为 Git 归属变化改写调用。
+不是独立 Git 仓库。下游通过固定电路服务提交物理状态。
 
 项目整体定位与非目标以[项目章程](../doc/develop_doc/00_项目总览/00_项目章程.md)为准；
 本文只说明 Python Spectre 组件的职责、使用方式与接入契约，不另立项目定位。
@@ -27,7 +27,8 @@ with open_circuit(configuration, output, sensitivity=True, method=method,
 - 配方声明可选的 `native_chain`、`finite_difference` 及求导列。检查结果的 `status` 和质量标记。
 - `core/` 定义物理类型，`evaluation/` 校验请求并约定配方协议，`circuit_evaluator.py` 管理一次请求的生命周期。
 - `runtime/` 管理进程通信和命令构造，`results/` 解析原始记录，`sensitivity/` 计算导数。
-- `GenericEvaluator`、`PhysicalEvaluator` 和 daemon 池仍供独立回调任务使用，失败语义见实现说明。
+- 批量请求使用 `circuit.evaluate_many(states, sensitivity=False)`，按序执行，失败时停止。
+- 独立网表实验直接使用 `InteractiveSession`，由实验脚本负责解析和快照。
 
 下游责任边界见主文档中的
 [Python Spectre 组件与下游契约](../doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md)，
@@ -97,7 +98,6 @@ python external/netlist/BGR_AMP/sweep_design.py --help
 
 第二条需要有权限并已初始化私有 `external/` 子模块；仅原生工艺表达式对照用例需要本机 PDK，
 缺失时跳过。第三条仅查看帮助不启动仿真，实际扫描需要本机 PDK 和 Spectre。
-修改执行器时优先回归 `test_spectre_daemon.py`、`test_workspace_lifecycle.py`、
+修改执行器时优先回归 `test_interactive_session.py`、`test_workspace_lifecycle.py`、
 `test_yield_opt_contract.py`；真实仿真再核对根 `external/pdk/`。
-共享扫描脚本与迁入的历史运行结果均位于根 `local/runtime/`；显式配置 Python evaluator
-工作空间时也使用该根目录，默认共享内存路径与清理策略不变。
+运行产物写入根 `local/runtime/` 下的独立目录。关闭会话回收进程，保留运行证据。

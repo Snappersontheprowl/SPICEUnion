@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import math
+import os
 from pathlib import Path
 import queue
 import re
+import shutil
 import threading
 import time
 import uuid
@@ -18,7 +20,7 @@ class InteractiveSession:
     """Run an immutable deck repeatedly; circuit policy and parsing stay outside."""
 
     def __init__(self, netlist, output, *, timeout=90., executable="spectre", warning_policy="error"):
-        self.netlist, self.output = Path(netlist).resolve(), Path(output).resolve()
+        self.netlist, self.output = Path(netlist).resolve(), Path(output).absolute()
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("Session timeout must be finite and positive")
         self.timeout, self.executable = timeout, executable
@@ -56,7 +58,7 @@ class InteractiveSession:
                 self.warnings.append({'request_sequence': self._sequence, 'message': line.strip()})
                 if self.warning_policy == 'error':
                     raise RuntimeError("Spectre rejected request: " + line.strip())
-            if re.search(r"(?:^|\s)(?:ERROR \(|FATAL \(|\*Error\*)", line):
+            if re.search(r"(?:^|\s)(?:ERROR \(|FATAL \(|Error found by spectre|\*Error\*)", line):
                 raise RuntimeError("Spectre rejected request: " + line.strip())
             response = re.sub(r'^(?:> )+', '', line.strip())
             if response == marker or response.startswith(marker+' ') or (
@@ -68,7 +70,9 @@ class InteractiveSession:
             if self.process is not None:
                 raise RuntimeError("Session is already started; restart must be explicit")
             self.output.mkdir(parents=True, exist_ok=False)
-            (self.output / "raw").mkdir()
+            raw = self.output / "raw"
+            raw.mkdir()
+            self._raw_stat = raw.stat()
             self._log = (self.output / "transcript.log").open("w")
             started = time.perf_counter()
             try:
@@ -91,20 +95,31 @@ class InteractiveSession:
     _updates = staticmethod(commands.parameter_updates)
     _attribute_updates = staticmethod(commands.attribute_updates)
 
-    def run(self, parameters, *, attributes=(), analyses=None):
+    def run(self, parameters, *, attributes=(), analyses=None, clear_raw=False):
         """Run all analyses, or an explicit ordered selection including controls."""
-        return self._request(parameters, analyze=True, attributes=attributes, analyses=analyses)
+        return self._request(parameters, analyze=True, attributes=attributes,
+                             analyses=analyses, clear_raw=clear_raw)
 
     def set_parameters(self, parameters, *, attributes=()):
         """Restore inputs without needlessly running another analysis."""
         return self._request(parameters, analyze=False, attributes=attributes)
 
-    def _request(self, parameters, *, analyze, attributes, analyses=None):
+    def _request(self, parameters, *, analyze, attributes, analyses=None, clear_raw=False):
         updates = self._updates(parameters)+'\n'+self._attribute_updates(attributes)
         selected = commands.analysis_commands(analyses)
         with self._lock:
             if self.process is None or self.process.poll() is not None:
                 raise RuntimeError("Spectre session is not running")
+            if clear_raw:
+                # Partial analysis plans may intentionally retain earlier results.
+                raw = self.output / "raw"
+                if not os.path.samestat(raw.lstat(), self._raw_stat):
+                    raise RuntimeError("Session raw directory was replaced")
+                for child_path in raw.iterdir():
+                    if child_path.is_symlink() or not child_path.is_dir():
+                        child_path.unlink()
+                    else:
+                        shutil.rmtree(child_path)
             self._sequence += 1
             marker = f"{self._token}_{self._sequence}"
             expression = '(sclRun "all")' if analyze and analyses is None else 't'

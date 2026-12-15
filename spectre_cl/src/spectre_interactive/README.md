@@ -55,13 +55,24 @@ with open_circuit(config_path, run_dir, sensitivity=False,
 | `sensitivity/evaluator.py` | [sensitivity/](sensitivity/README.md) | 原生链式求导、显式差分及逐项来源 |
 
 `resources.py` 约束本机同用户最多 40 个受管进程，每进程 1 个线程。
-`GenericEvaluator`、`PhysicalEvaluator` 与 daemon 池用于另行维护的回调任务。
+
+## 下游批量评估
+
+`CircuitService.evaluate_many(states, sensitivity=False)` 在同一个服务锁内逐点调用
+`evaluate`，保留顺序和重复输入。空批次不启动进程。每次提交完整物理状态，按点校验，
+遇到异常中止后续项。提供方负责读取指标，工作点请求在下一次更新 raw 之前完成。
+如需保留每个状态的原始文件，请逐次调用并在下一次请求前复制。
 
 ## 常驻会话
 
 `InteractiveSession(netlist, output, timeout=90)` 是可选低层入口：使用上下文管理器启动一次，
 `run(parameters, attributes=..., analyses=None)` 更新参数并执行已有分析，
 `set_parameters(...)` 仅恢复输入。
+
+会话在新的 `output` 目录中通过同名软链接加载网表，并将原网表目录加入 include 搜索路径。
+`raw/`、日志和模型编译产物留在工作区。完整独立求解可以用 `run(state, clear_raw=True)`
+在下发命令前清空本会话的 raw，分步分析默认保留前序结果。退出时回收进程和配额，保留目录。
+
 `attributes` 为 `(kind, path, parameter, value)` 序列，kind 为 `instance` 或 `model`。
 `analyses=None` 执行全部分析；非空、无重复的名称序列按给定顺序只执行选定的分析/控制，
 例如 `('supply', 'load', 'op', 'globals')`。所需 `alter`、DC及绑定报告均由配方显式列出，
@@ -122,103 +133,7 @@ with CircuitEvaluator(definition, provider_factory) as evaluator:
   metadata含单位、指标定义、配置/状态身份、来源和托底原因、初始化及逐次成本、恢复/真实raw状态。
   `solver_groups`计本次性能/原生提供方调用组数，不冒充DC次数或Spectre进程数；分析事实由提供方报告。
 
-这是通用入口首版，不提供电路配方自动发现、通用PDK装配或并发会话池。
-私有实验可注入提供方验收，公开模块不导入实验。正式下游已使用service装配入口；
-PhysicalEvaluator仍为独立底层构件，不再充当下游传入解析回调的边界。
-
-Result readers / primitives：
-
-- `psf_ascii_reader.py`
-- `libpsf_reader.py`
-- `operating_point.py`
-- `metric_primitives.py`
-- `task_library.py`
-
-Profile loading：
-
-- `profile_runner.py`
-
-Sensitivity calculations：
-
-- `sensitivity/finite_difference.py`
-- `sensitivity/native_chain.py`
-- `sensitivity/metric_derivatives.py`
-
-差商、原生链和指标导数的字段及缺失语义见[灵敏度计算说明](sensitivity/README.md)。
-它们不直接启动仿真，也不等同于完整的性能/Jacobian 评估入口。
-
-后续新的 Python 实现应优先进入本目录，不再向历史目录或参考目录扩散。
-
-## 设计目标
-
-这个包当前追求的是下面几件事：
-
-- 提供稳定的批量 Spectre 执行入口
-- 隔离不同 evaluator 实例之间的工作目录
-- 让上游只关心物理参数状态、指标及显式求导需求
-- 把 Spectre 进程生命周期与结果解析解耦
-- 提供可复用的低层 PSF 读取原语
-- 提供通用数学指标原语
-- 提供仓库内 profile 的轻量加载入口
-
-它不负责：
-
-- 业务指标定义
-- 项目级 parser 语义
-- 优化器策略
-- PDK 内容管理
-- 特定实验流程编排
-
-## 模块概览
-
-既有模块不因新增求导计算而迁移或更名；下面按逻辑边界说明模块。
-
-### Runtime / execution
-
-这一组负责“如何执行 Spectre 与调度任务”。它不解释结果文件，也不承载具体电路指标语义。
-
-### `generic_evaluator.py`
-
-接收任意解析回调的底层执行入口；结构化物理评估使用 `PhysicalEvaluator`。
-
-`GenericEvaluator` 负责：
-
-- 初始化并预热一个 `DaemonPool`
-- 接收一批参数状态 `states`
-- 把结果目录交给上游传入的 `parse_func(work_dir)`
-- 返回与输入顺序一一对应的结果列表
-
-其任意回调结果和 `None` 失败语义保持独立，不等同于结构化物理结果。
-
-### `daemon_pool.py`
-
-并发 worker 调度层。
-
-`DaemonPool` 负责：
-
-- 创建多个 `SpectreDaemon`
-- 用 `queue.Queue` 管理空闲 worker
-- 避免静态轮询带来的队头阻塞
-- 保持 `results[idx]` 与输入 `states[idx]` 顺序一致
-
-每个 evaluator 会拥有自己的 `workspace_namespace`，因此不同 evaluator
-并发运行时不会默认共用同一个 worker 目录。
-
-### `spectre_daemon.py`
-
-底层 Spectre 进程驱动层。
-
-`SpectreDaemon` 负责：
-
-- 初始化单个 worker 的工作目录
-- 启动 `spectre +interactive`
-- 完成 SKILL 模式握手
-- 将参数写回 netlist 中的 parameter handle
-- 触发 `(sclRun "all")`
-- 监听 stdout，判断仿真成功、失败或超时
-- 在传输异常时做有限次重启尝试
-
-### Result readers / primitives
+## 结果读取与指标原语
 
 这一组负责“如何读取 Spectre 产物”和“如何做通用数学计算”。它可以理解 PSF 文件结构、
 analysis 结果文件名和通用曲线计算，但不解释具体电路指标语义。
@@ -301,7 +216,7 @@ binary/native PSF，应从这里复用通用读取函数，而不是在 `externa
 
 它只处理通用数学问题，不绑定节点名、网表名或业务指标名。
 
-### Profile loading
+## 指标配方加载
 
 这一组负责把仓库内共享 profile 接入执行层。具体 profile 内容仍然属于
 `external/profiles/`。
@@ -318,143 +233,6 @@ worker/run 目录交给该 profile。具体指标仍由 `external/profiles/` 承
 例如 `bgr_amp_all` 支持 `metric_names=["PM_deg", "GM_dB"]`；可用选项由各 profile
 声明，不支持的选项会报错。BGR 的指标依赖和单项结果用法见
 [profile 说明](../../../external/profiles/bgr_amp_all/README.md)。
-
-## 结构化物理评估
-
-`physical_evaluator.py` 的 `PhysicalEvaluator` 复用 `GenericEvaluator`、现有 worker 池和
-清理机制，不另建并行调度。物理参数状态必须为有限实数值字典，返回列表与输入等长同序，
-不舍入、缓存或去重。解析回调返回字典，若含 `status`，成功值须为 `success`。
-
-```python
-from src.spectre_interactive.physical_evaluator import PhysicalEvaluator
-
-evaluator = PhysicalEvaluator(netlist_path="path/to/input.scs", num_workers=1)
-try:
-    results = evaluator.run(
-        states, parse_func, operating_point_devices=["I0.M0"]
-    )
-finally:
-    evaluator.cleanup()
-```
-
-`states` 和 `parse_func` 由调用方提供，参数与器件名须对应实际网表。
-每项 `PhysicalEvaluation` 包含：
-
-| 字段 | 约定 |
-| --- | --- |
-| `execution_status` | `success` 表示底层调用了结果回调；`result_unavailable` 表示底层返回空结果，不能据此区分求解器、传输或收集故障 |
-| `payload` / `parse_status` / `parse_error` | 原始解析字典与解析状态 `not_run/success/failed`；已返回的失败字典仍保留 |
-| `operating_points` / `operating_point_status` / `operating_point_error` | 可选工作点及独立状态 `not_requested/success/missing`，性能解析失败仍尝试读取工作点 |
-| `execution_error` | 执行结果缺失的诊断，不虚构底层没有提供的求解器错误 |
-
-执行成功不是数值质量认证。可空辅助字段、signed 指标、曲线及证据字段原样保留；
-必需指标、有限性、规格通过与否由调用方检查。解析异常不覆盖独立的工作点结果，反之亦然。
-批次长度/类型违反契约时直接报错；构造、清理等生命周期异常仍抛出。
-
-`operating_point.py` 读取 `dcOpInfo.info` 的 PSFASCII STRUCT，按显式器件名提取 MOS
-工作点。要求完整 TYPE/VALUE/END、字段数匹配、必需 `region/vds/vdsat` 有限且区域码
-为整数，拒绝重复 schema/字段/器件和缺失器件；可选非有限诊断字段省略。
-它不规定允许的区域码，也不判断电路是否合格。
-
-`get_stats_snapshot()` 的 `batch_calls/state_attempts` 记录非空批次和提交状态尝试数，
-不是 Spectre 进程启动数、模型编译次数或内部 analysis 数。空批次不执行、不计数。
-本入口尚不提供 Jacobian，也不装配实验性的 PDK 模型或隐式进行差分。
-
-## `GenericEvaluator` API 与示例
-
-### 初始化参数
-
-常用参数如下：
-
-- `netlist_path: str`
-  - 需要执行的 Spectre netlist 路径
-- `num_workers: int = 16`
-  - 并发 worker 数
-- `work_dir_base: str = "/dev/shm/rose_workers"`
-  - worker 工作目录根路径
-- `workspace_namespace: Optional[str] = None`
-  - evaluator 级命名空间；为空时自动生成
-- `keep_workspace: bool = False`
-  - 默认在 `cleanup()` 后删除本次临时目录；需要调试原始文件时显式设为 `True`
-
-### 运行接口
-
-核心调用形式：
-
-```python
-results = evaluator.run(states, parse_func)
-```
-
-其中：
-
-- `states` 类型为 `List[Dict[str, float]]`
-- 每个 `state` 的 key 应与 netlist 中可被 `sclGetParameter` 定位的参数名对应
-- `parse_func` 签名必须是 `parse_func(work_dir: str) -> Any`
-- 返回值 `results` 与输入 `states` 顺序严格对应
-
-如果某个 worker 的仿真失败，当前实现会在对应位置返回 `None`。
-
-### 生命周期
-
-典型用法如下：
-
-```python
-from src.spectre_interactive.generic_evaluator import GenericEvaluator
-from src.spectre_interactive.task_library import get_result_dir, fetch_dc_value
-
-
-def parse_func(work_dir: str) -> dict[str, float]:
-    result_dir = get_result_dir(work_dir)
-    return {
-        "vout": fetch_dc_value(result_dir, "vout"),
-    }
-
-
-evaluator = GenericEvaluator(
-    netlist_path="path/to/input.scs",
-    num_workers=4,
-    workspace_namespace="demo_run",
-)
-
-try:
-    states = [
-        {"wp1": 1.0e-6, "wn1": 2.0e-6},
-        {"wp1": 1.2e-6, "wn1": 2.1e-6},
-    ]
-    results = evaluator.run(states, parse_func)
-finally:
-    evaluator.cleanup()
-```
-
-示例中的网表、参数和节点名需要替换为实际输入；parser 返回前应读取所需数据。
-`cleanup()` 默认回收本次 workspace，调试保留使用 `keep_workspace=True`。
-所有权、并发解析、重载与失败重试的完整约束统一见
-[生命周期契约](../../../doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md#4-执行与工作空间生命周期)。
-
-如果是长时间运行流程，也可以在合适的时候调用：
-
-- `cleanup()`
-- `reload_workers()`
-
-## 工作目录约定
-
-每个 `GenericEvaluator` 会先确定自己的 `workspace_namespace`，随后在：
-
-```text
-<work_dir_base>/<workspace_namespace>/
-```
-
-下创建各个 worker 目录：
-
-```text
-worker_0/
-worker_1/
-worker_2/
-...
-```
-
-`parse_func` 接收到单个 worker 的 `work_dir`；该目录是可复用的临时空间。
-namespace 所有权与路径有效期统一见上面的生命周期契约，不在本说明重复维护。
 
 ## `task_library` 使用建议
 
@@ -538,88 +316,3 @@ value 结构形如：
 ```
 
 这个函数适合保留为低层读取工具，不建议在这里继续叠加项目级后处理语义。
-
-## 使用前提
-
-在真正调用前，建议先单独确认：
-
-- netlist 可以在当前机器独立跑通
-- include 路径正确
-- PDK 可访问
-- Spectre 可执行
-- netlist 中目标参数名与 `states` 中的 key 一致
-
-如果要做真实仿真，项目当前也建议先确认外部依赖存在，例如：
-
-- `/home/eda/my_lab/projects/SPICEUnion/external/pdk/tsmcN65/toplevel.scs`
-
-## 失败语义与当前限制
-
-当前实现的失败处理策略比较保守：
-
-- worker 启动失败时，初始化阶段会直接抛异常
-- 单次任务超时会返回失败
-- 仿真输出明确的 `ERROR`/`FATAL` 或 `Error found by spectre` 时立即结束该 worker
-  并返回失败，避免继续等待成功标志或解析上一次的结果；下一任务重新启动 worker
-- 传输异常时会尝试重启 daemon
-- 底层 `GenericEvaluator` 单个 state 失败时，对应结果位置通常为 `None`；
-  `PhysicalEvaluator` 将其报告为原因未知的 `result_unavailable`，不伪装成已定位的求解器错误
-
-当前仍需持续关注的问题包括：
-
-- 真实 Spectre 环境中的 `broken pipe`
-- 子进程稳定性
-- 长时间运行后的 daemon 健康度
-
-这些属于当前主线仍在跟踪的稳定性议题。
-
-## 开发约定
-
-在本仓库内，这个目录的维护原则是：
-
-- 新的 Python 主线逻辑优先放在 `src/spectre_interactive/`
-- 保持这里作为唯一 canonical 实现
-- 不把项目级 parser 语义重新塞回本包
-- 如果改了行为、入口或测试方式，同步更新相关 README 与文档
-
-## 测试
-
-当前主线测试位于仓库顶层 `test/`。
-
-推荐 smoke test：
-
-```bash
-python -m unittest test.test_spectre_daemon
-```
-
-常用回归入口：
-
-```bash
-python -m unittest test.test_package_native
-python -m unittest test.test_spectre_daemon
-python -m unittest test.test_yield_opt_contract
-```
-
-## 适合谁直接依赖
-
-这个包适合被下面这类上游项目直接接入：
-
-- 优化器
-- 参数搜索器
-- 自动 sizing 流程
-- 设计空间探索工具
-- 任何需要批量调用 Spectre 的 Python 项目
-
-`GenericEvaluator`低层接入原则（不是yield_opt正式边界）：
-
-- 你提供 `states`
-- 你提供 `parse_func`
-- `spectre_interactive` 负责执行并返回结果列表
-## 固定电路服务
-
-`service.open_circuit(configuration, output, sensitivity=..., max_workers=..., method=...)` 是物理评估装配入口。
-私有配方由 `external/evaluators/` 发布，不接受下游parser回调，不导入下游算法或试验脚本。
-每次 `evaluate(state, sensitivity=..., metrics=..., parameters=...)` 显式区分性能与Jacobian。
-状态是完整的网表参数字典，输出为命名值、导数、状态和来源/质量元信息。
-资源硬上限为40个受管Spectre进程、单进程1线程，超过直接报错；常驻所有者需显式关闭。
-配方发布与具体支持范围见材料目录说明；不承诺任意网表原生求导。

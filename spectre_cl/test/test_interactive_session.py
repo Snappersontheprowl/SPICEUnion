@@ -171,5 +171,40 @@ class InteractiveSessionTest(unittest.TestCase):
             self.assertIsNone(session.pid)
 
 
+    def test_sessions_isolate_raw_and_keep_partial_outputs_until_explicit_clear(self):
+        with tempfile.TemporaryDirectory() as directory, self.fake_process():
+            root = Path(directory)
+            deck = root/'input.scs'
+            deck.touch()
+            with InteractiveSession(deck, root/'a') as a, InteractiveSession(deck, root/'b') as b:
+                self.assertNotEqual(a.pid, b.pid)
+                raw = a.output/'raw'
+                other = b.output/'raw'
+                (other/'keep').touch()
+                (raw/'link').symlink_to(other)
+                (raw/'stale').mkdir()
+                a.run({}, analyses=('op',))
+                self.assertTrue((raw/'stale').exists())
+                a.run({}, clear_raw=True)
+                self.assertFalse(list(raw.iterdir()))
+                raw.rename(root/'original')
+                raw.symlink_to(other)
+                with self.assertRaisesRegex(RuntimeError, 'replaced'):
+                    a.run({}, clear_raw=True)
+            self.assertTrue((other/'keep').is_file())
+
+    def test_recorded_warning_and_error_before_completion(self):
+        with tempfile.TemporaryDirectory() as directory, self.fake_process():
+            root = Path(directory)
+            with InteractiveSession(root/'input.scs', root/'a', warning_policy='record') as session:
+                session._events.put('WARNING (SPECTRE-1): example')
+                session.run({})
+                self.assertEqual(session.warnings[0]['request_sequence'], 1)
+                session._events.put('Error found by spectre.')
+                with self.assertRaisesRegex(RuntimeError, 'Error found by spectre'):
+                    session.run({})
+                self.assertIsNone(session.pid)
+
+
 if __name__ == '__main__':
     unittest.main()

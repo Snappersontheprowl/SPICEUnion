@@ -115,7 +115,7 @@ cmake --preset external -DSPICEUNION_SPECTRE_MATERIALS_DIR="$PWD"
 ### Python Spectre 源码组件
 
 复用一个 `open_circuit` 返回的服务，在每次 `evaluate` 时显式选择是否求导。
-实际可用的方法和指标由私有电路配方声明。底层回调执行器仍供独立任务使用。
+实际可用的方法和指标由私有电路配方声明。独立网表实验使用 `InteractiveSession`。
 先准备 NumPy 等分析依赖，从 SPICEUnion 根目录验证通用主线：
 
 ```bash
@@ -155,8 +155,8 @@ PYTHONPATH="$PWD/spectre_cl" python -m unittest discover -s external/tests
   PSFASCII 内置支持、BINPSF 走可选 libpsf；legacy sensitivity 与完整原生
   BINPSF parser 未实现；
 - Python 已支持第一版 workflow binding；真实 simulator smoke 需显式开启；
-- Python Spectre 组件保留自身的回调 API 与失败语义，不是 pybind11 binding，
-  也不在当前 wheel/sdist 中；MATLAB binding 和 C ABI 正式实现尚未落地；
+- Python Spectre 组件通过 `open_circuit` 接收完整物理状态，独立于 pybind11 binding，
+  当前仅提供源码入口；MATLAB binding 和 C ABI 正式实现尚未落地；
 - PyPI 已发布（当前 `spiceunion` 0.2.0，默认 wheel 不含 libpsf）；性能数字未
   系统实测。
 

@@ -162,8 +162,7 @@ optimizer decisions。
 该头文件定义：
 
 - `SessionFactory`：为每个 worker 创建一个 session 的 factory callback。
-- `Evaluator`：高层 batch runner，拥有 simulator pool，并在 C++ core 层保留 Python
-  `GenericEvaluator.run(states, parse_func)` 的执行语义。
+- `Evaluator`：高层 batch runner，持有 simulator pool，按输入顺序返回任务结果。
 - `make_spectre_session_factory()`：Spectre session 默认 factory。
 - `make_spectre_evaluator(options)`：标准 Spectre-backed evaluator 的便捷构造函数。
 - `make_ngspice_session_factory()`：Ngspice session 默认 factory，默认运行内置 RC AC。

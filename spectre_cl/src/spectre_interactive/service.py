@@ -1,5 +1,6 @@
 """Published circuit entry: physical state in, named values/Jacobian out."""
 
+from collections.abc import Mapping
 from importlib import import_module
 import json
 from pathlib import Path
@@ -38,7 +39,11 @@ class CircuitService:
             return result
 
     def evaluate_many(self, states, **request):
-        return [self.evaluate(state, **request) for state in states]
+        """Keep the entire ordered batch, including per-state raw reads, under one owner."""
+        if isinstance(states, (str, Mapping)):
+            raise ValueError('Batch must be a sequence of states')
+        with self._lock:
+            return [self.evaluate(state, **request) for state in states]
 
     def get_stats_snapshot(self):
         return self.evaluator.get_stats_snapshot()
