@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from copy import deepcopy
+from itertools import chain
 import logging
 import threading
 import time
@@ -15,7 +16,7 @@ from .core.request import EvaluationRequest
 from .core.result import JacobianResult, validate_result
 from .core.values import digest, finite_real
 from .evaluation.provider import CircuitProvider
-from .evaluation.validation import prepare_request
+from .evaluation.validation import prepare_batch
 from .sensitivity.evaluator import SensitivityEvaluator
 
 # Public construction surface used by circuit recipes.
@@ -46,11 +47,6 @@ class CircuitEvaluator:
     def definition(self):
         return self._definition
 
-    def _request(self, state, metrics, parameters, method):
-        if self._phase in ('closed', 'failed'):
-            raise RuntimeError('Evaluator is '+self._phase+'; create a new owner explicitly')
-        return prepare_request(self.definition, state, metrics, parameters, method)
-
     def _start(self, center):
         if self._provider is not None:
             return
@@ -75,15 +71,17 @@ class CircuitEvaluator:
                 self._provider.close()
             except Exception:
                 logging.exception('Provider cleanup failed while invalidating evaluator')
+            else:
+                self._provider = None
 
-    def _evaluate(self, request: EvaluationRequest) -> JacobianResult:
+    def _evaluate(self, request: EvaluationRequest, operating_point_devices=()) -> JacobianResult:
         center, metrics = request.center, request.metrics
         parameters = request.parameters
         self._start(center)
         # Check center and every possible configured probe before touching solver
         # inputs. Domain rejection leaves an existing healthy worker available.
         try:
-            for state in (center, *request.probes.values()):
+            for state in chain((center,), request.probes.values()):
                 self._provider.validate_state(dict(state))
         except ValueError:
             raise
@@ -139,6 +137,9 @@ class CircuitEvaluator:
                 seconds=time.perf_counter()-started, restore_seconds=restore_seconds,
                 restored_input_state=True, raw_result_state=raw_state,
                 request_index=self._stats['requests_completed'])
+            if operating_point_devices:
+                from .operating_point import collect_operating_points
+                result.metadata.update(collect_operating_points(result.metadata, operating_point_devices))
             self._stats['requests_completed'] += 1
             return result
         except BaseException:
@@ -148,16 +149,21 @@ class CircuitEvaluator:
 
     def evaluate(self, state=None, *, metrics=None, parameters=(), method='native_chain'):
         """Empty parameters requests values only; derivatives use configured steps."""
-        with self._lock:
-            return self._evaluate(self._request({} if state is None else state, metrics, parameters, method))
+        return self.evaluate_many([{} if state is None else state], metrics=metrics,
+                                  parameters=parameters, method=method)[0]
 
-    def evaluate_many(self, states, *, metrics=None, parameters=(), method='native_chain'):
+    def evaluate_many(self, states, *, metrics=None, parameters=(), method='native_chain',
+                      operating_point_devices=()):
         """Ordered sequential batch, no hidden concurrency or retry after failure."""
         if isinstance(states, (str, Mapping)):
             raise ValueError('Batch must be a sequence of states')
+        if operating_point_devices and parameters:
+            raise ValueError('Operating-point extraction requires a performance-only request')
         with self._lock:
-            requests = [self._request(state, metrics, parameters, method) for state in states]
-            return [self._evaluate(request) for request in requests]
+            if self._phase in ('closed', 'failed'):
+                raise RuntimeError('Evaluator is '+self._phase+'; create a new owner explicitly')
+            requests = prepare_batch(self.definition, states, metrics, parameters, method)
+            return [self._evaluate(request, operating_point_devices) for request in requests]
 
     def get_stats_snapshot(self):
         with self._lock:

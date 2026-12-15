@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import os
 from pathlib import Path
@@ -30,6 +31,7 @@ class InteractiveSession:
         self.warnings = []
         self.process = None
         self._slot = ProcessSlot()
+        self._closing = False
         self._events = queue.Queue()
         self._lock = threading.RLock()
         self._reader = None
@@ -88,7 +90,7 @@ class InteractiveSession:
                 self._wait(marker)
                 self.startup_seconds = time.perf_counter() - started
             except BaseException:
-                self.close()
+                self._close_after_failure()
                 raise
             return self
 
@@ -108,38 +110,50 @@ class InteractiveSession:
         updates = self._updates(parameters)+'\n'+self._attribute_updates(attributes)
         selected = commands.analysis_commands(analyses)
         with self._lock:
-            if self.process is None or self.process.poll() is not None:
+            if self.process is None or self._closing:
                 raise RuntimeError("Spectre session is not running")
-            if clear_raw:
-                # Partial analysis plans may intentionally retain earlier results.
-                raw = self.output / "raw"
-                if not os.path.samestat(raw.lstat(), self._raw_stat):
-                    raise RuntimeError("Session raw directory was replaced")
-                for child_path in raw.iterdir():
-                    if child_path.is_symlink() or not child_path.is_dir():
-                        child_path.unlink()
-                    else:
-                        shutil.rmtree(child_path)
-            self._sequence += 1
-            marker = f"{self._token}_{self._sequence}"
-            expression = '(sclRun "all")' if analyze and analyses is None else 't'
-            command = updates+'\n'+selected+f'\n(printf "{marker} %L\\n" {expression})\n'
-            started = time.perf_counter()
             try:
+                if self.process.poll() is not None:
+                    raise RuntimeError("Spectre session is not running")
+                if clear_raw:
+                    self._clear_raw()
+                self._sequence += 1
+                marker = f"{self._token}_{self._sequence}"
+                expression = '(sclRun "all")' if analyze and analyses is None else 't'
+                command = updates+'\n'+selected+f'\n(printf "{marker} %L\\n" {expression})\n'
+                started = time.perf_counter()
                 self.process.stdin.write(command)
                 self.process.stdin.flush()
                 response = self._wait(marker)
                 if response != marker + " t":
                     raise RuntimeError("Spectre analysis returned failure: " + response)
             except BaseException:
-                self.close()
+                self._close_after_failure()
                 raise
             return time.perf_counter() - started
+
+    def _clear_raw(self):
+        # Partial analysis plans may intentionally retain earlier results.
+        raw = self.output / "raw"
+        if not os.path.samestat(raw.lstat(), self._raw_stat):
+            raise RuntimeError("Session raw directory was replaced")
+        for child_path in raw.iterdir():
+            if child_path.is_symlink() or not child_path.is_dir():
+                child_path.unlink()
+            else:
+                shutil.rmtree(child_path)
+
+    def _close_after_failure(self):
+        try:
+            self.close()
+        except Exception:
+            logging.exception("Spectre cleanup failed while handling an earlier error")
 
     def close(self):
         with self._lock:
             process = self.process
             if process is not None:
+                self._closing = True
                 child.shutdown(process, self._reader)
                 self.process = None
             self._slot.release()
@@ -151,4 +165,7 @@ class InteractiveSession:
         return self.start()
 
     def __exit__(self, *exc):
-        self.close()
+        if exc[0] is None:
+            self.close()
+        else:
+            self._close_after_failure()

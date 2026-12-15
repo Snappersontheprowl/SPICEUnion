@@ -5,22 +5,28 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
-from src.spectre_interactive import JacobianResult
-from src.spectre_interactive.circuit_evaluator import CircuitDefinition, MetricSpec, ParameterSpec
+from src.spectre_interactive.circuit_evaluator import (
+    CircuitDefinition, CircuitEvaluator, DifferencePolicy, MetricSpec, ParameterSpec,
+)
 from src.spectre_interactive.resources import MAX_SPECTRE_PROCESSES, ProcessSlot, validate_workers
 from src.spectre_interactive.service import CircuitService, open_circuit
 
 
 class CircuitServiceTests(unittest.TestCase):
     def setUp(self):
-        self.evaluator = Mock()
-        self.evaluator.definition = CircuitDefinition('c', 'r', 'a'*64,
-            (ParameterSpec('w', 'm', 1.),), (MetricSpec('v', 'V', 'voltage'),), 'physical')
+        self.provider = Mock()
+        self.provider.snapshot.return_value = {}
+        self.provider.performance.return_value = {'v': 2.}
+        definition = CircuitDefinition('c', 'r', 'a'*64,
+            (ParameterSpec('w', 'm', 1., lower=0., difference=DifferencePolicy(.01)),),
+            (MetricSpec('v', 'V', 'voltage'),), 'physical')
+        self.evaluator = CircuitEvaluator(definition, lambda state: self.provider)
+        self.addCleanup(self.evaluator.close)
         self.service = CircuitService(self.evaluator, sensitivity=True)
 
     def test_explicit_request(self):
         self.service.evaluate({'w': 1.}, sensitivity=False)
-        self.evaluator.evaluate.assert_called_once_with({'w': 1.}, metrics=None, parameters=(), method='native_chain')
+        self.provider.performance.assert_called_once_with({'w': 1.})
         with self.assertRaises(TypeError):
             self.service.evaluate({'w': 1.})
         for flag, columns in ((False, ('w',)), (True, ())):
@@ -30,11 +36,9 @@ class CircuitServiceTests(unittest.TestCase):
     def test_complete_state(self):
         with self.assertRaises(ValueError):
             self.service.evaluate({}, sensitivity=False)
-        self.evaluator.evaluate.assert_not_called()
+        self.provider.performance.assert_not_called()
 
     def test_missing_operating_point_preserves_current_performance(self):
-        self.evaluator.evaluate.return_value = JacobianResult(
-            {'v': 2.}, {'v': {}}, {'v': {}}, 'performance', {'provider': {}})
         result = self.service.evaluate({'w': 1.}, sensitivity=False, operating_point_devices=('M0',))
         self.assertEqual(result.values, {'v': 2.})
         self.assertEqual(result.metadata['operating_point_status'], 'missing')
@@ -47,7 +51,7 @@ class CircuitServiceTests(unittest.TestCase):
                 self.service.evaluate({'w': 1.}, sensitivity=False, operating_point_devices=devices)
         with self.assertRaises(ValueError):
             self.service.evaluate({'w': 1.}, sensitivity=True, parameters=('w',), operating_point_devices=('M0',))
-        self.evaluator.evaluate.assert_not_called()
+        self.provider.performance.assert_not_called()
 
     def test_performance_owner_rejects_derivatives(self):
         service = CircuitService(self.evaluator, sensitivity=False)
@@ -56,10 +60,19 @@ class CircuitServiceTests(unittest.TestCase):
 
     def test_difference_owner_does_not_accept_native(self):
         service = CircuitService(self.evaluator, sensitivity=True, method='finite_difference')
-        service.evaluate({'w': 1.}, sensitivity=True, parameters=('w',))
-        self.assertEqual(self.evaluator.evaluate.call_args.kwargs['method'], 'finite_difference')
+        result = service.evaluate({'w': 1.}, sensitivity=True, parameters=('w',))
+        self.assertEqual(result.method, 'finite_difference')
+        self.assertEqual(self.provider.performance.call_count, 3)
+        self.provider.native.assert_not_called()
         with self.assertRaises(ValueError):
             service.evaluate({'w': 1.}, sensitivity=True, parameters=('w',), method='native_chain')
+
+    def test_invalid_later_difference_stencil_does_not_start_provider(self):
+        with self.assertRaisesRegex(ValueError, 'stencil outside'):
+            self.service.evaluate_many([{'w': 1.}, {'w': 0.}], sensitivity=True,
+                                       parameters=('w',), method='finite_difference')
+        self.assertEqual(self.service.get_stats_snapshot()['provider_starts'], 0)
+        self.provider.performance.assert_not_called()
 
     def test_limit_before_loading(self):
         for count in (0, True, MAX_SPECTRE_PROCESSES+1):

@@ -193,6 +193,32 @@ class InteractiveSessionTest(unittest.TestCase):
                     a.run({}, clear_raw=True)
             self.assertTrue((other/'keep').is_file())
 
+    def test_unexpected_exit_releases_slot_before_another_dispatch(self):
+        with tempfile.TemporaryDirectory() as directory, self.fake_process():
+            root = Path(directory)
+            with InteractiveSession(root/'input.scs', root/'a') as session:
+                session.process.kill()
+                session.process.wait(timeout=3)
+                with self.assertRaisesRegex(RuntimeError, 'not running'):
+                    session.run({})
+                self.assertIsNone(session.pid)
+                self.assertIsNone(session._slot.stream)
+
+    def test_shutdown_error_preserves_original_failure_and_allows_retry(self):
+        with tempfile.TemporaryDirectory() as directory, self.fake_process(fail=True):
+            root = Path(directory)
+            with InteractiveSession(root/'input.scs', root/'a') as session:
+                with mock.patch('src.spectre_interactive.runtime.process.shutdown',
+                                side_effect=OSError('wait failed')), self.assertLogs(level='ERROR') as logs:
+                    with self.assertRaisesRegex(RuntimeError, 'deliberate solver failure'):
+                        session.run({})
+                self.assertIn('wait failed', str(logs.output))
+                self.assertIsNotNone(session._slot.stream)
+                with self.assertRaisesRegex(RuntimeError, 'not running'):
+                    session.run({})
+                session.close()
+                self.assertIsNone(session._slot.stream)
+
     def test_recorded_warning_and_error_before_completion(self):
         with tempfile.TemporaryDirectory() as directory, self.fake_process():
             root = Path(directory)

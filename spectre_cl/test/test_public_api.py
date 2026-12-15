@@ -8,7 +8,7 @@ import unittest
 from src import spectre_interactive as api
 from src.spectre_interactive import circuit_evaluator as recipes
 from src.spectre_interactive import service
-from src.spectre_interactive.evaluation.validation import prepare_request
+from src.spectre_interactive.evaluation.validation import prepare_batch
 from src.spectre_interactive.sensitivity import evaluator as sensitivity
 
 
@@ -46,7 +46,7 @@ assert 'numpy' not in sys.modules
             (recipes.ParameterSpec('x', 'm', 1., difference=recipes.DifferencePolicy(.25)),),
             (recipes.MetricSpec('y', 'V', 'output'),), 'dc')
         state, columns = {'x': 2.}, ['x']
-        request = prepare_request(definition, state, None, columns, 'finite_difference')
+        request, = prepare_batch(definition, [state], None, columns, 'finite_difference')
         state['x'] = 3.
         columns.clear()
         self.assertEqual(request.center, {'x': 2.})

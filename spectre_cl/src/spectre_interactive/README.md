@@ -58,9 +58,13 @@ with open_circuit(config_path, run_dir, sensitivity=False,
 
 ## 下游批量评估
 
-`CircuitService.evaluate_many(states, sensitivity=False)` 在同一个服务锁内逐点调用
-`evaluate`，保留顺序和重复输入。空批次不启动进程。每次提交完整物理状态，按点校验，
-遇到异常中止后续项。提供方负责读取指标，工作点请求在下一次更新 raw 之前完成。
+`CircuitService.evaluate_many(states, sensitivity=False)` 与单点请求共用评估器的执行路径。
+先校验公共选项和指标、参数列，再逐项保存完整物理状态并预检数值、边界和差分步长。
+任一静态检查失败，全批零求解。空批次同样要求显式指定 sensitivity，检查选项后返回空列表。
+输入迭代器会在求解前遍历完毕，大规模流式任务按有限批次提交。
+
+执行时保留顺序和重复输入。配方依赖已初始化模型的动态校验仍在各点求解前进行。
+运行异常中止后续项。评估器锁覆盖整个批次，包括每个状态的指标和工作点读取。
 如需保留每个状态的原始文件，请逐次调用并在下一次请求前复制。
 
 ## 常驻会话
@@ -72,6 +76,8 @@ with open_circuit(config_path, run_dir, sensitivity=False,
 会话在新的 `output` 目录中通过同名软链接加载网表，并将原网表目录加入 include 搜索路径。
 `raw/`、日志和模型编译产物留在工作区。完整独立求解可以用 `run(state, clear_raw=True)`
 在下发命令前清空本会话的 raw，分步分析默认保留前序结果。退出时回收进程和配额，保留目录。
+若子进程意外退出，下一次请求会释放配额并报告退出。若等待退出失败，会话拒绝继续求解，
+保留句柄和配额供 `close()` 重试。已有求解异常时，清理异常写入日志，原异常继续向上传播。
 
 `attributes` 为 `(kind, path, parameter, value)` 序列，kind 为 `instance` 或 `model`。
 `analyses=None` 执行全部分析；非空、无重复的名称序列按给定顺序只执行选定的分析/控制，
@@ -118,7 +124,7 @@ with CircuitEvaluator(definition, provider_factory) as evaluator:
   本层不解释自由变量、共享关系、概率或训练归一化。可用低层SensitivityEvaluator另做显式方向拉回。
 - 请求省略的参数回配置默认值，不继承上一状态。未知名称、布尔/非有限数、非法边界和重复轴拒收。
   参数须有`difference`策略才能请求其导数；配置`fallback="finite_difference"`才启用原生缺项托底。
-  每次调用不再传步长；`h=max(absolute_step, abs(x)*relative_step)`，不自动缩步或裁剪。
+  各物理差分探针只存偏移后的坐标值，校验和求解时再组装完整状态。每次调用不再传步长；`h=max(absolute_step, abs(x)*relative_step)`，不自动缩步或裁剪。
 - `scheme="auto"`按配置边界依次尝试中心、二阶前向、二阶后向；动态模型域由提供方检查，
   不从一次失败猜测另一个方向。启用差分/托底时，所有候选探针预检通过后才开始中心求解。
 - 提供方工厂接收首次完整暴露状态，返回`CircuitProvider`协议对象：`validate_state`无副作用地检查

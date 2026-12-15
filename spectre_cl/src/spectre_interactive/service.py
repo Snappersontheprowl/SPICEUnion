@@ -1,16 +1,14 @@
 """Published circuit entry: physical state in, named values/Jacobian out."""
 
-from collections.abc import Mapping
 from importlib import import_module
 import json
 from pathlib import Path
 import re
-import threading
 
 from .resources import validate_workers
 from .core.definition import CircuitDefinition
 from .core.result import JacobianResult
-from .evaluation.validation import validate_service_request
+from .evaluation.validation import complete_states, validate_service_request
 
 
 class CircuitService:
@@ -18,7 +16,6 @@ class CircuitService:
         self.evaluator = evaluator
         self.sensitivity = sensitivity
         self.method = method
-        self._lock = threading.RLock()
 
     @property
     def definition(self):
@@ -26,38 +23,35 @@ class CircuitService:
 
     def evaluate(self, state, *, sensitivity, metrics=None, parameters=(), method=None,
                  operating_point_devices=()) -> JacobianResult:
+        return self.evaluate_many(
+            [state], sensitivity=sensitivity, metrics=metrics, parameters=parameters,
+            method=method, operating_point_devices=operating_point_devices,
+        )[0]
+
+    def evaluate_many(self, states, *, sensitivity, metrics=None, parameters=(), method=None,
+                      operating_point_devices=()):
+        """Preflight the complete batch, then solve and read each state in order."""
         method = validate_service_request(
-            self.definition, state, sensitivity=sensitivity, parameters=parameters,
+            sensitivity=sensitivity, parameters=parameters,
             method=method, operating_point_devices=operating_point_devices,
             enabled=self.sensitivity, default_method=self.method,
         )
-        with self._lock:
-            result = self.evaluator.evaluate(state, metrics=metrics, parameters=parameters, method=method)
-            if operating_point_devices:
-                from .operating_point import collect_operating_points
-                result.metadata.update(collect_operating_points(result.metadata, operating_point_devices))
-            return result
-
-    def evaluate_many(self, states, **request):
-        """Keep the entire ordered batch, including per-state raw reads, under one owner."""
-        if isinstance(states, (str, Mapping)):
-            raise ValueError('Batch must be a sequence of states')
-        with self._lock:
-            return [self.evaluate(state, **request) for state in states]
+        return self.evaluator.evaluate_many(
+            complete_states(self.definition, states), metrics=metrics, parameters=parameters,
+            method=method, operating_point_devices=tuple(operating_point_devices),
+        )
 
     def get_stats_snapshot(self):
         return self.evaluator.get_stats_snapshot()
 
     def close(self):
-        with self._lock:
-            self.evaluator.close()
+        self.evaluator.close()
 
     def __enter__(self):
         return self
 
     def __exit__(self, *exc):
-        with self._lock:
-            return self.evaluator.__exit__(*exc)
+        return self.evaluator.__exit__(*exc)
 
 
 def _recipe(configuration):

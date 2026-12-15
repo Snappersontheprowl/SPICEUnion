@@ -38,6 +38,48 @@ class YieldOptContractTest(unittest.TestCase):
         self.assertEqual(self.service.get_stats_snapshot()['provider_starts'], 1)
         self.assertEqual([c.args[0] for c in self.provider.restore.call_args_list], states)
 
+    def test_invalid_later_state_prevents_any_dispatch(self):
+        for invalid in ({}, {'z': 1.}, {'x': float('nan')}, {'x': True}):
+            with self.assertRaises(ValueError):
+                self.service.evaluate_many([{'x': 1.}, invalid], sensitivity=False)
+        self.assertEqual(self.service.get_stats_snapshot()['provider_starts'], 0)
+        self.provider.performance.assert_not_called()
+
+    def test_empty_batch_still_requires_explicit_sensitivity(self):
+        with self.assertRaises(TypeError):
+            self.service.evaluate_many([])
+        with self.assertRaises(ValueError):
+            self.service.evaluate_many([], sensitivity=True, parameters=['x'])
+
+        with self.assertRaises(ValueError):
+            self.service.evaluate_many([], sensitivity=False, metrics=['unknown'])
+        self.service.close()
+        with self.assertRaisesRegex(RuntimeError, 'closed'):
+            self.service.evaluate_many([], sensitivity=False)
+
+    def test_operating_point_read_before_next_state_with_reused_input(self):
+        events = []
+
+        def states():
+            state = {'x': 1.}
+            yield state
+            state['x'] = 2.
+            yield state
+
+        def solve(state):
+            events.append(('solve', state['x']))
+            return {'y': state['x']}
+
+        def read(metadata, devices):
+            events.append(('read', metadata['state']['x']))
+            return {'operating_points': {devices[0]: metadata['state']['x']}}
+
+        self.provider.performance.side_effect = solve
+        with patch('src.spectre_interactive.operating_point.collect_operating_points', side_effect=read):
+            results = self.service.evaluate_many(states(), sensitivity=False, operating_point_devices=['M'])
+        self.assertEqual(events, [('solve', 1.), ('read', 1.), ('solve', 2.), ('read', 2.)])
+        self.assertEqual([r.metadata['operating_points']['M'] for r in results], [1., 2.])
+
     def test_parse_failure_stops_dispatch_and_invalidates_owner(self):
         self.provider.performance.side_effect = [{'y': None}, ValueError('parse failure'), {'y': 3.}]
         with self.assertRaisesRegex(ValueError, 'parse failure'):
@@ -46,8 +88,10 @@ class YieldOptContractTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'failed'):
             self.service.evaluate({'x': 2.}, sensitivity=False)
         self.assertEqual(self.provider.performance.call_count, 2)
+        self.service.close()
+        self.provider.close.assert_called_once()
 
-    def test_close_waits_between_states_of_one_batch(self):
+    def test_close_waits_for_batch_preflight_and_execution(self):
         paused, resume, closing = threading.Event(), threading.Event(), threading.Event()
 
         def states():
