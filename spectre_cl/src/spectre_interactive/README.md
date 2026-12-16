@@ -199,9 +199,8 @@ libpsf-backed 文件读取原语集合，面向 libpsf 能打开的 PSF 结果�
 - `read_all_signals`
 - `read_signal_names`
 
-它只承担文件格式读取，不解释节点、支路或指标语义。用户层 profile 如果需要读取
-binary/native PSF，应从这里复用通用读取函数，而不是在 `external/profiles/` 中直接
-`import libpsf`。
+它只承担文件格式读取，不解释节点、支路或指标语义。`external/evaluators/<电路>/metrics/` 中的解析器
+读取 binary/native PSF 时复用这里的通用读取函数。
 
 ### `metric_primitives.py`
 
@@ -230,8 +229,8 @@ binary/native PSF，应从这里复用通用读取函数，而不是在 `externa
 
 仓库内共享 profile 的轻量加载入口。
 
-它通过私有材料提供的 `external.profiles.load_profile(profile_id)` 按注册 ID 查找解析逻辑，并把
-worker/run 目录交给该 profile。解析模块的位置由注册表决定。
+`load_profile(profile_id)` 在调用时加载私有材料的 `external.evaluators.registry`，
+按注册 ID 返回解析模块。`extract_profile_metrics` 定位工作目录中的 raw 数据后调用该模块。
 
 `extract_profile_metrics(profile_id, work_dir, **profile_options)` 会将额外关键字参数
 直接传给该 profile 的 `extract_metrics_from_raw`，不在通用层解释或过滤选项。

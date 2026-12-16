@@ -10,7 +10,7 @@ from .psf_ascii_reader import find_raw_dir
 
 def load_profile(profile_id: str):
     """Resolve a registered ID only when optional materials are requested."""
-    from external.profiles import load_profile as resolve
+    from external.evaluators.registry import load_profile as resolve
 
     return resolve(profile_id)
 
