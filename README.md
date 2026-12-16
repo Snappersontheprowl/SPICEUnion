@@ -201,13 +201,11 @@ experiments, tests, and documentation are independently versioned in the private
 the public repository records only its URL and pinned commit. PDK stays local.
 The whole `external/` tree remains excluded from current release packages.
 
-Local Spectre materials are mounted at `<SPICEUnion>/external/`, with
-`netlist/`, `pdk/`, `profiles/`, and `tests/`. The public repository records
-only the private submodule pointer. PDK files, caches, and run outputs remain
-local; materials are not included in current wheels/sdists. Public builds and CI
-do not require private materials. Authorized maintainers should follow the
-[private-materials guide](doc/usage/private_materials.md) (Simplified Chinese)
-to initialize them on demand, rather than recursively cloning all submodules.
+Shared netlists live under `external/evaluators/<circuit>/netlists/`.
+A circuit can provide standalone inputs before publishing an evaluation plan in `plans/`.
+Public builds and CI work without the private submodule. Authorized maintainers can
+follow the [private-materials guide](doc/usage/private_materials.md) (Simplified Chinese)
+to initialize it on demand.
 
 Install the standalone Python Spectre package with `python -m pip install ./spectre_cl`. Downstream clients such as `yield_opt` use its physical evaluation
 service. The separate pybind11 distribution excludes this component.

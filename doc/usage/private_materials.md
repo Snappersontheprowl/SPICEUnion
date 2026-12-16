@@ -7,7 +7,9 @@ SPICEUnion 公开仓库维护通用核心、语言绑定、Python Spectre 执行
 电路专属 profile、可复现实验、材料文档及测试。公开 Git 只记录子模块地址和固定提交，不提供其中内容。
 PDK 在材料仓库中也不入库，运行产物统一留在根 `local/runtime/`。
 私有材料不是当前 wheel/sdist 的一部分，也不是默认构建或公共 CI 的前置条件。
-实验材料位于 `external/simulation_experiments/`，与正式 `evaluators/`、解析注册表 `profiles/` 及独立网表 `netlist/` 分层管理。
+共享网表统一放在 `external/evaluators/<电路>/netlists/`。只有输入的电路可独立仿真，
+面向下游的正式方案由同一电路的 `plans/` 声明。解析注册表位于 `external/profiles/`，
+实验材料位于 `external/simulation_experiments/`。
 它们在私有仓库入库不表示成为稳定用户接口；实验输出继续使用根
 `local/runtime/spectre_try/`，不在公开仓库或材料仓库提交原始运行产物。
 
