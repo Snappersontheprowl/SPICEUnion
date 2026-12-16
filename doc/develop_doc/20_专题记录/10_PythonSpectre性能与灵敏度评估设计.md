@@ -12,7 +12,7 @@
 - [固定配置评估入口](../../../spectre_cl/src/spectre_interactive/circuit_evaluator.py)及[请求/生命周期测试](../../../spectre_cl/test/test_circuit_evaluator.py)。
 - [灵敏度调度器](../../../spectre_cl/src/spectre_interactive/sensitivity/evaluator.py)及[调度测试](../../../spectre_cl/test/test_sensitivity_evaluator.py)。
 - [计算原语与数值契约](../../../spectre_cl/src/spectre_interactive/sensitivity/README.md)。
-- 电路配方及真实验收由可选私有材料索引 `external/simulation_experiments/doc/registry.yaml` 定位。
+- 电路配方见可选私有材料 `external/evaluators/`，实验复现入口见 `external/simulation_experiments/registry.yaml`，实测记录从 `external/doc/README.md` 查阅。
 
 ## 1. 目标与文档边界
 

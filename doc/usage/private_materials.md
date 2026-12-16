@@ -9,7 +9,7 @@ PDK 在材料仓库中也不入库，运行产物统一留在根 `local/runtime/
 私有材料不是当前 wheel/sdist 的一部分，也不是默认构建或公共 CI 的前置条件。
 共享网表统一放在 `external/evaluators/<电路>/netlists/`。只有输入的电路可独立仿真，
 面向下游的正式方案由同一电路的 `plans/` 声明。解析注册表位于 `external/evaluators/registry.json`，
-实验材料位于 `external/simulation_experiments/`。
+实验输入、脚本与索引位于 `external/simulation_experiments/`。材料文档从 `external/doc/README.md` 进入。
 它们在私有仓库入库不表示成为稳定用户接口；实验输出继续使用根
 `local/runtime/spectre_try/`，不在公开仓库或材料仓库提交原始运行产物。
 
