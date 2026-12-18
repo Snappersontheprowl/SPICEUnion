@@ -33,7 +33,7 @@ const CapabilityCase kCapabilityCases[] = {
     {"amp_tran_psfxl", "amp/tran", ReaderKind::kTranWaveform, "net6", "tran.tran.tran",
      su::ResultStatus::kUnsupportedFormat, su::ResultFormat::kPsfxl},
     // 支持路径：PSFASCII（内置 parser）
-    {"bgr_amp_dc_psfascii", "bgr_amp/dc", ReaderKind::kDcValue, "V_BGR", nullptr,
+    {"bgr_amp_dc_temp_psfascii", "bgr_amp/dc_temp", ReaderKind::kDcValue, "V_BGR", nullptr,
      su::ResultStatus::kOk, su::ResultFormat::kPsfAscii},
     {"bgr_amp_stb_psfascii", "bgr_amp/stb", ReaderKind::kAcResponse, "loopGain", "stb.stb",
      su::ResultStatus::kOk, su::ResultFormat::kPsfAscii},

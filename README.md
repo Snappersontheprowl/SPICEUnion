@@ -229,7 +229,7 @@ After initializing the private materials, run profile tests from the SPICEUnion 
 ```bash
 python -m pip install -e "./spectre_cl[binary]" -e "./external[experiments]"
 python -m unittest discover -s external/tests
-python external/netlists/bgr_amp/sweep_design.py --help
+python -m external.simulation_experiments.gpdk045.bgr_amp_design_sweep.sweep_design --help
 ```
 
 These entries require the Python analysis dependencies; the local development

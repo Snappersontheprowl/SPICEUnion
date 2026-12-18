@@ -101,7 +101,7 @@ python -m pip install -e "./spectre_cl[binary]" -e "./external[experiments]"
 ```bash
 python -m unittest discover -s spectre_cl/test
 python -m unittest discover -s external/tests
-python external/netlists/bgr_amp/sweep_design.py --help
+python -m external.simulation_experiments.gpdk045.bgr_amp_design_sweep.sweep_design --help
 ```
 
 第二条需要有权限并已初始化私有 `external/` 子模块；仅原生工艺表达式对照用例需要本机 PDK，
