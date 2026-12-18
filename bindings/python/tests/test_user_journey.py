@@ -16,7 +16,7 @@
 
     SPICEUNION_SPECTRE_MATERIALS_DIR=<SPICEUnion>
 
-该目录需含 external/evaluators 与 external/pdk；安装包模式仍需显式设置此环境变量。
+该目录需含 external/netlists 与 external/pdk；安装包模式仍需显式设置此环境变量。
 """
 
 import os
@@ -49,7 +49,7 @@ def spectre_amp_dc_netlist() -> Path | None:
     root = os.environ.get("SPICEUNION_SPECTRE_MATERIALS_DIR")
     if not root:
         return None
-    netlist = Path(root) / "external" / "evaluators" / "amp" / "netlists" / "dc" / "input.scs"
+    netlist = Path(root) / "external" / "netlists" / "amp" / "dc" / "input.scs"
     return netlist if netlist.is_file() else None
 
 
@@ -115,7 +115,7 @@ def main() -> None:
     else:
         print(
             "skip: spectre or SPICEUNION_SPECTRE_MATERIALS_DIR "
-            "(external/evaluators + external/pdk) is not available"
+            "(external/netlists + external/pdk) is not available"
         )
 
 

@@ -17,12 +17,12 @@ bool spectre_executable_available() {
 }
 
 std::string spectre_materials_netlist_path(const char* circuit_dir) {
-  return std::string(SPICEUNION_SPECTRE_MATERIALS_DIR) + "/external/evaluators/" + circuit_dir +
+  return std::string(SPICEUNION_SPECTRE_MATERIALS_DIR) + "/external/netlists/" + circuit_dir +
          "/input.scs";
 }
 
 std::string spectre_materials_netlist_path() {
-  return spectre_materials_netlist_path("amp/netlists/dc");
+  return spectre_materials_netlist_path("amp/dc");
 }
 
 std::string spectre_materials_pdk_toplevel_path() {

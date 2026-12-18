@@ -8,7 +8,7 @@
 #                     （ngspice；Spectre 需要 secrets.SPECTRE_MATERIALS_DIR 与许可）。
 #
 # 前置：自托管 runner 已注册 label eda；secrets.SPECTRE_MATERIALS_DIR 指向含
-#       external/evaluators 与 external/pdk 的材料目录（与 ci-external 共用）；本机为
+#       external/netlists 与 external/pdk 的材料目录（与 ci-external 共用）；本机为
 #       /home/eda/my_lab/projects/SPICEUnion。
 #       可选 repository variable PYPI_SMOKE_PYTHON：自托管机器上用于建 venv 的
 #       Python 解释器（需 >= 3.9；留空则用 PATH 中的 python3）。

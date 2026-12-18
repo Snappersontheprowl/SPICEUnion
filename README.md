@@ -201,8 +201,8 @@ experiments, tests, and documentation are independently versioned in the private
 the public repository records only its URL and pinned commit. PDK stays local.
 The whole `external/` tree remains excluded from current release packages.
 
-Shared netlists live under `external/evaluators/<circuit>/netlists/`.
-A circuit can provide standalone inputs before publishing an evaluation plan in `plans/`.
+Shared netlists live under `external/netlists/<circuit>/`.
+A circuit can provide standalone inputs before publishing an evaluation plan in `external/evaluators/<circuit>/plans/`.
 Public builds and CI work without the private submodule. Authorized maintainers can
 follow the [private-materials guide](doc/usage/private_materials.md) (Simplified Chinese)
 to initialize it on demand.
@@ -229,7 +229,7 @@ After initializing the private materials, run profile tests from the SPICEUnion 
 ```bash
 python -m pip install -e "./spectre_cl[binary]" -e "./external[experiments]"
 python -m unittest discover -s external/tests
-python external/evaluators/bgr_amp/netlists/sweep_design.py --help
+python external/netlists/bgr_amp/sweep_design.py --help
 ```
 
 These entries require the Python analysis dependencies; the local development

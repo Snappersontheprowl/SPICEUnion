@@ -25,17 +25,17 @@ struct CapabilityCase {
 
 const CapabilityCase kCapabilityCases[] = {
     // 支持路径：BINPSF 输出
-    {"amp_dc", "amp/netlists/dc", ReaderKind::kDcValue, "net7", nullptr, su::ResultStatus::kOk,
+    {"amp_dc", "amp/dc", ReaderKind::kDcValue, "net7", nullptr, su::ResultStatus::kOk,
      su::ResultFormat::kBinPsf},
-    {"amp_ac", "amp/netlists/ac", ReaderKind::kAcResponse, "net1", nullptr, su::ResultStatus::kOk,
+    {"amp_ac", "amp/ac", ReaderKind::kAcResponse, "net1", nullptr, su::ResultStatus::kOk,
      su::ResultFormat::kBinPsf},
     // 已知边界：真实仿真可跑，解析命中当前 backend 限制
-    {"amp_tran_psfxl", "amp/netlists/tran", ReaderKind::kTranWaveform, "net6", "tran.tran.tran",
+    {"amp_tran_psfxl", "amp/tran", ReaderKind::kTranWaveform, "net6", "tran.tran.tran",
      su::ResultStatus::kUnsupportedFormat, su::ResultFormat::kPsfxl},
     // 支持路径：PSFASCII（内置 parser）
-    {"bgr_amp_dc_psfascii", "bgr_amp/netlists/dc", ReaderKind::kDcValue, "V_BGR", nullptr,
+    {"bgr_amp_dc_psfascii", "bgr_amp/dc", ReaderKind::kDcValue, "V_BGR", nullptr,
      su::ResultStatus::kOk, su::ResultFormat::kPsfAscii},
-    {"bgr_amp_stb_psfascii", "bgr_amp/netlists/stb", ReaderKind::kAcResponse, "loopGain", "stb.stb",
+    {"bgr_amp_stb_psfascii", "bgr_amp/stb", ReaderKind::kAcResponse, "loopGain", "stb.stb",
      su::ResultStatus::kOk, su::ResultFormat::kPsfAscii},
 };
 

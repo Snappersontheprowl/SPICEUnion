@@ -94,7 +94,7 @@ sensitivity必须显式声明，性能请求不传求导列，灵敏度请求必
 ### 2.5 代码分层 S5（2026-12-15）
 
 AMP、BGR_AMP 和 LDO 共用 `external/evaluators/<电路>/` 布局。下游引用 `plans/` 里的方案，
-物理参数从 `parameters.json` 读取，网表与解析实现分别在 `netlists/` 和 `metrics/`。
+物理参数从 `parameters.json` 读取，解析实现在 `metrics/`，仿真输入由 `external/netlists/<电路>/` 统一维护。
 通用性能提供方按方案读取有序指标和单位，加载电路自己的字段映射。既有 profile ID 仍从注册表解析。
 AMP、BGR_AMP 继续提供纯性能与显式有限差分，原生链仅按已发布的能力请求。
 

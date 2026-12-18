@@ -11,7 +11,7 @@
 
 本包负责固定电路性能/Jacobian请求、Spectre常驻进程和硬资源限制、工作目录隔离及通用读取原语。
 正式下游通过 `service.open_circuit` 提交完整物理参数状态，不再传入解析回调；
-固定网表、指标公式和求导配方由可选私有 `external/evaluators/` 管理。
+私有材料中，`external/netlists/` 维护固定网表，`external/evaluators/` 维护指标公式和求导配方。
 
 ## 无仿真电路定义
 

@@ -34,14 +34,14 @@ set(SPICEUNION_ORDERED_POOL_GIT_TAG
 set(SPICEUNION_SPECTRE_MATERIALS_DIR
     "${CMAKE_CURRENT_SOURCE_DIR}"
     CACHE PATH
-    "Path to the private materials directory with external/evaluators and external/pdk"
+    "Path to the private materials directory with external/netlists and external/pdk"
 )
 
 if(SPICEUNION_ENABLE_EXTERNAL_TESTS AND NOT EXISTS
-   "${SPICEUNION_SPECTRE_MATERIALS_DIR}/external/evaluators")
+   "${SPICEUNION_SPECTRE_MATERIALS_DIR}/external/netlists")
   message(FATAL_ERROR
     "SPICEUNION_ENABLE_EXTERNAL_TESTS=ON requires SPICEUNION_SPECTRE_MATERIALS_DIR "
-    "pointing to a directory that contains external/evaluators and external/pdk. "
+    "pointing to a directory that contains external/netlists and external/pdk. "
     "Current value: "
     "${SPICEUNION_SPECTRE_MATERIALS_DIR}"
   )
