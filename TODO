@@ -4,7 +4,6 @@
 
 ## 发布与集成 · 按前置条件推进
 
-- [ ] 私有材料获准推送且远程提交可获取后，更新主仓 `external` 指针，验收干净检出。
 - [ ] 主仓推送后，验收 `ci-eda-free` 的 Python 3.10/3.12、C++ 绑定矩阵与 wheel 冒烟测试。
 - [ ] 公开核心提交包含 `spectre_cl/pyproject.toml` 后，在材料仓设置 `SPICEUNION_REF`，验收 `ci-profiles` 的 Python 3.10/3.12。
 - [ ] 真实仿真迁入私有 CI 前，核对 runner、许可、日志与产物权限，确认 `SPECTRE_MATERIALS_DIR` 指向主仓根目录。
