@@ -98,7 +98,7 @@ import spiceunion
 - `read_ac_response()`
 - `read_tran_waveform()`
 - `derive_ac_view()`
-- `calculate_ugbw_and_phase_margin()`
+- `calculate_ugbw_and_phase_margin(response, spectre_loop_gain=False)` 要求唯一向下交越，读取含反馈负号的 STB 曲线时设为 `True`，失败时先检查结果的 `ok()`。
 - `calculate_settling_time()`
 
 结果读取函数返回带状态对象，不抛出异常来表示普通读取失败。

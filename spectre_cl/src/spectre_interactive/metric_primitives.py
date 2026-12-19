@@ -62,24 +62,74 @@ def box_tempco_ppm_per_unit(x: np.ndarray, y: np.ndarray, nominal: float) -> flo
     return float((np.max(y) - np.min(y)) / (nominal * span) * 1e6)
 
 
+def validate_frequency_sweep(freq: np.ndarray, values: np.ndarray) -> None:
+    """Require a positive ordered frequency axis paired with finite samples."""
+    if (freq.ndim != 1 or not freq.size or freq.shape != values.shape
+            or not np.all(np.isfinite(freq)) or freq[0] <= 0
+            or np.any(np.diff(freq) <= 0) or not np.all(np.isfinite(values))):
+        raise ValueError("Expected finite samples on a positive, strictly increasing frequency axis")
+
+
+def at_frequency(freq: np.ndarray, values: np.ndarray, target: float) -> float:
+    """Evaluate a real trace on a linear Hz axis, without extrapolation."""
+    validate_frequency_sweep(freq, values)
+    if not freq[0] <= target <= freq[-1]:
+        raise ValueError(f"Requested frequency {target:g} Hz is outside the measured sweep")
+    return float(np.interp(target, freq, values))
+
+
+def descending_crossing(curve: np.ndarray) -> int:
+    """Left index for a unique downward zero crossing, with both signs observed."""
+    # An exact, isolated interior zero belongs to the interval on its left.
+    if curve.size >= 2 and curve[0] > 0 and curve[-1] < 0:
+        i = int(np.argmax(curve <= 0))
+        if np.all(curve[i+1:] < 0):
+            return i - 1
+    raise ValueError("Missing or ambiguous descending crossing")
+
+
+def validate_stb_crossing(
+    freq: np.ndarray, loop: np.ndarray, frequency: float, *, phase_margin: bool,
+) -> None:
+    """Check the native STB selection against the measured return ratio.
+
+    Spectre selects the branch. Only an interior, bracketed crossing is usable.
+    Its loopGain includes the feedback sign, so GM uses the positive real axis.
+    """
+    validate_frequency_sweep(freq, loop)
+    if not freq[0] < frequency < freq[-1]:
+        raise ValueError("STB crossing lies outside the measured sweep interior")
+    left = int(np.searchsorted(freq, frequency, side="left")) - 1
+    right = int(np.searchsorted(freq, frequency, side="right"))
+    segment = loop[left:right+1]
+    if np.any(np.abs(segment) == 0):
+        raise ValueError("Undefined STB gain or phase at zero magnitude")
+    if phase_margin:
+        curve = np.abs(segment) - 1.
+    else:
+        # Reject a wrap across the negative real axis (+180 to -180 degrees).
+        curve = np.unwrap(np.angle(segment))
+    if not (curve[0] < 0 < curve[-1] or curve[-1] < 0 < curve[0]):
+        raise ValueError("STB margin frequency does not bracket a crossing")
+
+
 def unity_gain_frequency(freq: np.ndarray, gain: np.ndarray) -> float:
-    """Interpolate the first frequency where ``abs(gain)`` crosses 1."""
-    if len(freq) < 2 or len(gain) < 2:
-        return math.nan
-
+    """First downward crossing, for diagnostic comparison on a log-frequency grid."""
+    validate_frequency_sweep(freq, gain)
     mag = np.abs(gain)
-    crossings = np.where((mag[:-1] >= 1.0) & (mag[1:] < 1.0))[0]
-    if len(crossings) == 0:
+    # Touching unity, a flat segment or an isolated boundary sample is insufficient.
+    crosses = (mag[:-1] > 1) & (mag[1:] < 1)
+    crosses[:-1] |= (mag[:-2] > 1) & (mag[1:-1] == 1) & (mag[2:] < 1)
+    indices = np.flatnonzero(crosses)
+    if not indices.size:
         return math.nan
-
-    idx = int(crossings[0])
-    x0, x1 = np.log10(freq[idx]), np.log10(freq[idx + 1])
-    y0, y1 = np.log10(mag[idx]), np.log10(mag[idx + 1])
-    if y1 == y0:
-        return float(freq[idx])
-
-    crossing = x0 + (0.0 - y0) * (x1 - x0) / (y1 - y0)
-    return float(10**crossing)
+    i = int(indices[0])
+    if mag[i+1] == 1:
+        return float(freq[i+1])
+    if mag[i+1] == 0:
+        return math.nan
+    fraction = np.log(mag[i]) / (np.log(mag[i]) - np.log(mag[i+1]))
+    return float(np.exp(np.log(freq[i]) + fraction * (np.log(freq[i+1]) - np.log(freq[i]))))
 
 
 def final_value_settling_time(

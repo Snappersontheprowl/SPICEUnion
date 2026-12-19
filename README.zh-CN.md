@@ -50,7 +50,9 @@ Python Spectre 从 `spectre_interactive` 导入 `read_circuit_definition` 和 `o
 - **指标提取**：`metrics=[...]` 声明式取 DC / AC 派生 / TRAN 派生指标，在 worker
   归还前完成；产物仍保留，`read_*` 继续可用（保留策略不在本方案范围内）。
 - **结果层**：统一 ResultIR；产物格式由执行层声明交付（`ResultFormat`），
-  PSFASCII 内置解析、BINPSF 走可选 libpsf；AC 数学 helper 与 settling time。
+  PSFASCII 内置解析、BINPSF 走可选 libpsf；支持 AC 派生指标和建立时间。
+  通用 AC 裕度计算要求唯一向下的 0 dB 交越。声明式提取自动识别 `.stb` 的 `loopGain`，
+  直接传入该曲线时需显式指定 `spectre_loop_gain=true`。
 - **多语言**：C++17 公开 API（`include/su/`）；可选 pybind11 Python 绑定
   （`Simulation` 工作流 + 结果读取）；C ABI 暂缓。
 - **Python Spectre 组件**：`spectre_cl/src/spectre_interactive/` 维护独立的 Python

@@ -809,10 +809,10 @@ PYBIND11_MODULE(spiceunion, module) {
 
   module.def(
       "calculate_ugbw_and_phase_margin",
-      [](const PyAcDerivedView& response) {
-        return to_python(su::calculate_ugbw_and_phase_margin(to_cpp(response)));
+      [](const PyAcDerivedView& response, bool spectre_loop_gain) {
+        return to_python(su::calculate_ugbw_and_phase_margin(to_cpp(response), spectre_loop_gain));
       },
-      py::arg("response"));
+      py::arg("response"), py::arg("spectre_loop_gain") = false);
 
   module.def(
       "calculate_settling_time",

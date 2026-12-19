@@ -4,6 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
+
 from spectre_interactive.task_library import (
     calc_ugbw_and_pm,
     fetch_ac_curves,
@@ -14,6 +16,21 @@ from spectre_interactive.task_library import (
 
 
 class TaskLibraryFacadeTest(unittest.TestCase):
+    def test_rejects_missing_or_ambiguous_unity_crossing(self):
+        for mag in ([10, 5, 1, .1], [-1, -2, -3, -4], [1, 0, 0, -1],
+                    [2, -1, 2, -1], [2, 1, 0, 1], [1, 1, 1, 0]):
+            with self.subTest(mag=mag), self.assertRaises(ValueError):
+                calc_ugbw_and_pm(dict(freq=[1, 2, 3, 4], mag_db=mag, phase_deg=[0]*4))
+        for freq in ([1, 1], [0, 1], [1, np.nan], [1], []):
+            with self.subTest(freq=freq), self.assertRaises(ValueError):
+                calc_ugbw_and_pm(dict(freq=freq, mag_db=[1, -1], phase_deg=[0, -10]))
+
+    def test_unwrapped_ac_and_signed_stb_give_same_negative_margin(self):
+        for stb, phase in ((False, [-160, 140]), (True, [20, -40])):
+            result = calc_ugbw_and_pm(dict(freq=[10, 20], mag_db=[1, -1], phase_deg=phase),
+                                      spectre_loop_gain=stb)
+            self.assertEqual(result, {"ugbw": 15., "pm": -10.})
+
     def test_get_result_dir_prefers_raw_child(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

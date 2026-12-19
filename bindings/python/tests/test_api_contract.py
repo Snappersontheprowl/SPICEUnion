@@ -54,6 +54,15 @@ def main() -> None:
     tran.value = [0.0]
     assert not tran.shape_consistent()
 
+    view = spiceunion.AcDerivedView()
+    view.frequency_hz = [1., 10., 100.]
+    view.magnitude_db = [10., 0., -10.]
+    view.phase_deg = [30., -10., -40.]
+    stb = spiceunion.calculate_ugbw_and_phase_margin(view, spectre_loop_gain=True)
+    assert stb.ok() and stb.phase_margin_deg == -10.
+    view.magnitude_db = [10., 5., 1.]
+    assert not spiceunion.calculate_ugbw_and_phase_margin(view).ok()
+
     ugbw = spiceunion.UgbwPhaseMarginResult()
     require_fields(
         ugbw,

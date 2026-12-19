@@ -127,7 +127,7 @@ optimizer decisions。
 - `read_tran_waveform(result_dir, signal_name, filename)`：读取 tran time/value 波形。
 - `read_sensitivity_legacy(work_dir)`：读取 legacy sensitivity 条目。
 - `derive_ac_view(response)`：从 AC 复数响应派生 magnitude / phase。
-- `calculate_ugbw_and_phase_margin(response)`：计算 UGBW / phase margin。
+- `calculate_ugbw_and_phase_margin(response, spectre_loop_gain)` 要求正频率严格递增，且仅有一次向下穿过 0 dB。沿线性 Hz 轴插值并展开相位，缺失或歧义返回 `kInvalidInput`。普通 AC 默认传 `false`，含反馈负号的 Spectre STB 返回比传 `true`。
 - `calculate_settling_time(waveform, target_value, error_band)`：计算 settling time。
 
 当前已实现 `.raw` 目录定位、AC 派生视图、UGBW / phase margin、settling time，以及

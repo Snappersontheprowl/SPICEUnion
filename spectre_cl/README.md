@@ -8,6 +8,8 @@
 VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vscode/`，
 包含原组件的 Conda 环境管理设置；Python 解释器按本机环境选择。
 
+[频域指标提取](src/spectre_interactive/README.md#calc_ugbw_and_pmac_data)区分普通 AC 和 STB 返回比。通用裕度计算在无交越或交越不明确时抛出 `ValueError`。
+
 ## 固定电路评估
 
 从包根读取物理定义，按任务打开服务，在样本循环外管理会话。

@@ -13,7 +13,7 @@ from .libpsf_reader import (
     read_scalar_value as read_libpsf_scalar_value,
     read_sweep_signal,
 )
-from .metric_primitives import final_value_settling_time
+from .metric_primitives import descending_crossing, final_value_settling_time, validate_frequency_sweep
 from .psf_ascii_reader import read_complex_sweep, read_scalar_values, read_vector_values, require_numeric
 
 
@@ -89,36 +89,25 @@ def _ac_curve_result(freq: np.ndarray, raw_complex: np.ndarray) -> Dict[str, np.
     }
 
 
-def calc_ugbw_and_pm(ac_data: Dict[str, np.ndarray]) -> Dict[str, float]:
-    """
-    纯数学计算工具：输入 AC 数据，输出带宽和相位裕度。
-    """
-    freq = ac_data.get("freq")
-    mag = ac_data.get("mag_db")
-    phase = ac_data.get("phase_deg")
-
-    if freq is None or len(freq) == 0:
-        return {"ugbw": 0.0, "pm": 0.0}
-
-    try:
-        idx = np.where(mag < 0.0)[0]
-        if len(idx) == 0:
-            return {"ugbw": freq[-1], "pm": 0.0}
-
-        i = idx[0]
-        if i == 0:
-            return {"ugbw": freq[0], "pm": phase[0]}
-
-        f1, f2 = freq[i - 1], freq[i]
-        m1, m2 = mag[i - 1], mag[i]
-        ugbw = np.interp(0.0, [m2, m1], [f2, f1])
-
-        pm_at_ugbw = np.interp(ugbw, freq, phase)
-        final_pm = 180 + pm_at_ugbw
-
-        return {"ugbw": float(ugbw), "pm": float(final_pm)}
-    except Exception:
-        return {"ugbw": 0.0, "pm": 0.0}
+def calc_ugbw_and_pm(
+    ac_data: Dict[str, np.ndarray], *, spectre_loop_gain: bool = False,
+) -> Dict[str, float]:
+    """Interpolate one downward 0 dB crossing on a linear Hz axis."""
+    freq, mag, phase = (np.asarray(ac_data.get(key), dtype=float)
+                        for key in ("freq", "mag_db", "phase_deg"))
+    validate_frequency_sweep(freq, mag)
+    if phase.shape != freq.shape or not np.all(np.isfinite(phase)):
+        raise ValueError("Expected one finite phase per frequency")
+    i = descending_crossing(mag)
+    fraction = mag[i] / (mag[i] - mag[i+1])
+    # Convert the signed STB return ratio to the ordinary 1 + T convention.
+    angles = phase - 180.0 if spectre_loop_gain else phase
+    angles = np.unwrap(angles, period=360.)
+    angles -= 360. * np.floor((angles[0] + 180.) / 360.)
+    return {
+        "ugbw": float(freq[i] + fraction * (freq[i+1] - freq[i])),
+        "pm": float(180. + angles[i] + fraction * (angles[i+1] - angles[i])),
+    }
 
 
 def fetch_tran_settling(

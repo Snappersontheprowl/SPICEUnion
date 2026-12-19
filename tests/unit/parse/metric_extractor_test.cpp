@@ -44,6 +44,8 @@ TEST(MetricExtractorTest, DerivesUgbwAndPhaseMarginFromAcFixture) {
   EXPECT_EQ("Hz", outcome.values[0].unit);
   EXPECT_EQ("phase_margin_deg", outcome.values[1].name);
   EXPECT_EQ("deg", outcome.values[1].unit);
+  // The signed STB return ratio already includes the feedback sign.
+  EXPECT_NEAR(outcome.values[1].value, 36.074963425, 1e-6);
 }
 
 TEST(MetricExtractorTest, ExtractsDcSweepFirstLastAndPoints) {

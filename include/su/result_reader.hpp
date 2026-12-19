@@ -33,7 +33,8 @@ ReadResult<std::vector<SensitivityEntry>> read_sensitivity_legacy(const std::str
 
 ReadResult<AcDerivedView> derive_ac_view(const AcResponse& response);
 
-ReadResult<UgbwPhaseMarginResult> calculate_ugbw_and_phase_margin(const AcDerivedView& response);
+ReadResult<UgbwPhaseMarginResult> calculate_ugbw_and_phase_margin(
+    const AcDerivedView& response, bool spectre_loop_gain = false);
 
 ReadResult<SettlingTimeResult> calculate_settling_time(const TranWaveform& waveform,
                                                        double target_value,

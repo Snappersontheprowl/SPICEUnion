@@ -114,7 +114,9 @@ ParameterState batch
   formats;
 - Ngspice `wrdata` AC / TRAN / DC sweep parsing;
 - AC math helpers (magnitude/phase, UGBW, phase margin) and transient
-  settling-time helper.
+  settling-time helper. Generic AC margin extraction requires one downward
+  0 dB crossing. The metric extractor recognizes Spectre `loopGain` in `.stb`
+  files. For a raw derived view, pass `spectre_loop_gain=true` for that convention.
 
 **Language bindings**
 

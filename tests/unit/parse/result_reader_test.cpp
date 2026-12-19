@@ -129,17 +129,34 @@ TEST(AcMathTest, CalculatesUgbwAndPhaseMarginWithInterpolation) {
   EXPECT_NEAR(result.value.phase_margin_deg, 60.0, 1.0e-12);
 }
 
-TEST(AcMathTest, UsesLastFrequencyWhenNoUnityGainCrossingExists) {
+TEST(AcMathTest, RejectsMissingAmbiguousAndUnorderedCrossings) {
   su::AcDerivedView view;
-  view.frequency_hz = {1.0, 10.0, 100.0};
-  view.magnitude_db = {20.0, 10.0, 1.0};
-  view.phase_deg = {-10.0, -20.0, -30.0};
+  view.frequency_hz = {1, 10, 100, 1000};
+  view.phase_deg = {-10, -20, -30, -40};
+  for (const auto& mag : std::vector<std::vector<double>>{
+           {20, 10, 2, 1}, {-1, -2, -3, -4}, {2, -1, 1, -1},
+           {1, 0, 0, -1}, {1, 0, 1, -1}, {1, 1, 1, 0}}) {
+    view.magnitude_db = mag;
+    EXPECT_FALSE(su::calculate_ugbw_and_phase_margin(view).ok());
+  }
+  view.frequency_hz = {1, 10, 10, 100};
+  view.magnitude_db = {3, 2, 0, -1};
+  EXPECT_FALSE(su::calculate_ugbw_and_phase_margin(view).ok());
+}
 
-  const auto result = su::calculate_ugbw_and_phase_margin(view);
-
-  ASSERT_TRUE(result.ok()) << result.error_message;
-  EXPECT_DOUBLE_EQ(result.value.unity_gain_bandwidth_hz, 100.0);
-  EXPECT_DOUBLE_EQ(result.value.phase_margin_deg, 0.0);
+TEST(AcMathTest, UnwrapsSignedMarginAndHandlesSpectreReturnRatio) {
+  su::AcDerivedView view;
+  view.frequency_hz = {1, 10, 100};
+  view.magnitude_db = {1, 0, -1};
+  view.phase_deg = {-150, 170, 140};
+  const auto ac = su::calculate_ugbw_and_phase_margin(view);
+  ASSERT_TRUE(ac.ok());
+  EXPECT_DOUBLE_EQ(ac.value.unity_gain_bandwidth_hz, 10);
+  EXPECT_DOUBLE_EQ(ac.value.phase_margin_deg, -10);
+  view.phase_deg = {30, -10, -40};
+  const auto stb = su::calculate_ugbw_and_phase_margin(view, true);
+  ASSERT_TRUE(stb.ok());
+  EXPECT_DOUBLE_EQ(stb.value.phase_margin_deg, -10);
 }
 
 TEST(AcMathTest, RejectsEmptyDerivedViewForUgbw) {

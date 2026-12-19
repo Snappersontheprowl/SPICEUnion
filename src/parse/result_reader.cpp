@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <functional>
 #include <limits>
 #include <string>
 #include <vector>
@@ -262,7 +263,8 @@ ReadResult<AcDerivedView> derive_ac_view(const AcResponse& response) {
   return ReadResult<AcDerivedView>::success(std::move(view));
 }
 
-ReadResult<UgbwPhaseMarginResult> calculate_ugbw_and_phase_margin(const AcDerivedView& response) {
+ReadResult<UgbwPhaseMarginResult> calculate_ugbw_and_phase_margin(
+    const AcDerivedView& response, bool spectre_loop_gain) {
   if (!response.shape_consistent()) {
     return ReadResult<UgbwPhaseMarginResult>::failure(
         ResultStatus::kInvalidInput, "AC derived view vectors must have the same length");
@@ -277,36 +279,36 @@ ReadResult<UgbwPhaseMarginResult> calculate_ugbw_and_phase_margin(const AcDerive
                                                       "AC derived view contains non-finite values");
   }
 
-  const auto crossing = std::find_if(response.magnitude_db.begin(), response.magnitude_db.end(),
-                                     [](double magnitude_db) { return magnitude_db < 0.0; });
-
-  if (crossing == response.magnitude_db.end()) {
-    return ReadResult<UgbwPhaseMarginResult>::success({response.frequency_hz.back(), 0.0});
+  const auto& freq = response.frequency_hz;
+  const auto& mag = response.magnitude_db;
+  const auto& phase = response.phase_deg;
+  if (freq.front() <= 0.0 ||
+      std::adjacent_find(freq.begin(), freq.end(), std::greater_equal<double>()) != freq.end()) {
+    return ReadResult<UgbwPhaseMarginResult>::failure(
+        ResultStatus::kInvalidInput, "frequency must be positive and strictly increasing");
   }
 
-  const std::size_t index =
-      static_cast<std::size_t>(std::distance(response.magnitude_db.begin(), crossing));
-  if (index == 0) {
-    return ReadResult<UgbwPhaseMarginResult>::success(
-        {response.frequency_hz.front(), 180.0 + response.phase_deg.front()});
+  // Require samples on both sides. A single interior zero belongs to its left interval.
+  const auto crossing =
+      std::find_if(mag.begin(), mag.end(), [](double db) { return db <= 0.0; });
+  if (crossing == mag.end() || crossing == mag.begin() || mag.back() >= 0.0 ||
+      std::any_of(crossing + 1, mag.end(), [](double db) { return db >= 0.0; })) {
+    return ReadResult<UgbwPhaseMarginResult>::failure(
+        ResultStatus::kInvalidInput, "missing or ambiguous descending unity-gain crossing");
   }
 
-  const double f1 = response.frequency_hz[index - 1];
-  const double f2 = response.frequency_hz[index];
-  const double m1 = response.magnitude_db[index - 1];
-  const double m2 = response.magnitude_db[index];
-  const double p1 = response.phase_deg[index - 1];
-  const double p2 = response.phase_deg[index];
-
-  if (m1 == m2) {
-    return ReadResult<UgbwPhaseMarginResult>::failure(ResultStatus::kInvalidInput,
-                                                      "cannot interpolate unity-gain crossing");
+  const auto i = static_cast<std::size_t>(crossing - mag.begin());
+  const double fraction = mag[i - 1] / (mag[i - 1] - mag[i]);
+  const double ugbw = freq[i - 1] + fraction * (freq[i] - freq[i - 1]);
+  double angle = phase.front() - (spectre_loop_gain ? 180.0 : 0.0);
+  angle -= 360.0 * std::floor((angle + 180.0) / 360.0);
+  for (std::size_t j = 1; j <= i; ++j) {
+    double delta = std::fmod(phase[j] - phase[j - 1], 360.0);
+    if (delta > 180.0) delta -= 360.0;
+    if (delta < -180.0) delta += 360.0;
+    angle += (j == i ? fraction : 1.0) * delta;
   }
-
-  const double ratio = (0.0 - m1) / (m2 - m1);
-  const double ugbw = f1 + ratio * (f2 - f1);
-  const double phase_at_ugbw = p1 + ratio * (p2 - p1);
-  return ReadResult<UgbwPhaseMarginResult>::success({ugbw, 180.0 + phase_at_ugbw});
+  return ReadResult<UgbwPhaseMarginResult>::success({ugbw, 180.0 + angle});
 }
 
 ReadResult<SettlingTimeResult> calculate_settling_time(const TranWaveform& waveform,

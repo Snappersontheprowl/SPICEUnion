@@ -287,7 +287,9 @@ libpsf-backed 文件读取原语集合，面向 libpsf 能打开的 PSF 结果�
 - `ugbw`
 - `pm`
 
-这是纯数学计算函数，不直接依赖 Spectre 进程。
+要求频率为正且严格递增，幅值与相位有限。只有一次向下穿过 0 dB 时才返回结果。沿线性 Hz 轴插值并展开相位，普通 AC 按 180° 加相位计算 PM。若输入为含反馈负号的 Spectre STB `loopGain`，显式传入 `spectre_loop_gain=True`。保留负裕度。缺失、相切、平台或多交越抛出 `ValueError`。
+
+`metric_primitives.at_frequency` 在实测范围内按线性 Hz 轴插值，单频只接受该频点。`validate_stb_crossing` 依据原生报告定位分支，在相邻样本上核实交越。诊断用 `unity_gain_frequency` 仍按对数频率取首个向下交越，缺失返回 NaN。
 
 ### `fetch_tran_settling(result_dir, signal_name, target_val, error_band=0.01)`
 

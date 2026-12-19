@@ -3,6 +3,7 @@
 #include "su/ngspice_session.hpp"
 #include "su/result_reader.hpp"
 
+#include <filesystem>
 #include <utility>
 
 namespace su {
@@ -223,7 +224,9 @@ MetricsOutcome extract_metrics(const std::string& work_dir, ResultFormat declare
           merge_status(outcome, map_read_status(derived.status), derived.error_message);
           break;
         }
-        const auto metrics = calculate_ugbw_and_phase_margin(derived.value);
+        const bool stb_loop =
+            request.signal == "loopGain" && std::filesystem::path(ac_file).extension() == ".stb";
+        const auto metrics = calculate_ugbw_and_phase_margin(derived.value, stb_loop);
         if (!metrics.ok()) {
           outcome.values.push_back(failed_metric(request.signal,
                                                  map_read_status(metrics.status),
