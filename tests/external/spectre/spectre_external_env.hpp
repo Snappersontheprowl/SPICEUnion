@@ -22,7 +22,7 @@ std::string spectre_materials_netlist_path(const char* circuit_dir) {
 }
 
 std::string spectre_materials_netlist_path() {
-  return spectre_materials_netlist_path("amp/dc");
+  return spectre_materials_netlist_path("tsmc_n65/amp/dc");
 }
 
 std::string spectre_materials_pdk_toplevel_path() {

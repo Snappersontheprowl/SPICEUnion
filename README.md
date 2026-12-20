@@ -203,7 +203,7 @@ experiments, tests, and documentation are independently versioned in the private
 the public repository records only its URL and pinned commit. PDK stays local.
 The whole `external/` tree remains excluded from current release packages.
 
-Shared netlists live under `external/netlists/<circuit>/`.
+Shared netlists live under `external/netlists/<pdk>/<circuit>/`.
 A circuit can provide standalone inputs before publishing an evaluation plan in `external/evaluators/<circuit>/plans/`.
 Public builds and CI work without the private submodule. Authorized maintainers can
 follow the [private-materials guide](doc/usage/private_materials.md) (Simplified Chinese)

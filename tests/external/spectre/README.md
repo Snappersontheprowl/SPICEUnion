@@ -11,7 +11,7 @@
 - `spectre_capability_test.cpp`：多网表能力矩阵——真实跑不同电路/分析，按矩阵
   断言解析状态（支持路径断言结构，已知边界断言当前状态）。
 - `spectre_real_result_test.cpp`：真实网表端到端——用真实 spectre 跑
-  `external/netlists/amp/dc/input.scs`，再用 libpsf 解析真实 dcOp.dc，断言 Vos / Idd 与
+  `external/netlists/tsmc_n65/amp/dc/input.scs`，再用 libpsf 解析真实 dcOp.dc，断言 Vos / Idd 与
   [AMP 校准记录](../../../external/evaluators/amp/README.md)一致。
   需要 `SPICEUNION_ENABLE_LIBPSF_READER`。
 - `spectre_external_env.hpp`：外部环境检查与材料路径共享 helper。
@@ -21,8 +21,8 @@
 - 基线网表与 PDK 统一来自 `SPICEUNION_SPECTRE_MATERIALS_DIR`（默认
   `<repo>`，可用 `-D` 显式指定，值为包含 `external/` 的上级目录）的 `external/netlists` 与
   `external/pdk`，路径由 CMake 编译宏注入，不在本目录硬编码机器路径。
-- 材料目录 `external/netlists/<电路>/` 下的网表由私有子模块跟踪，`external/pdk` 仅由本机提供，
-  不随仓库分发。真实网表端到端用例消费 `external/netlists/amp/dc/input.scs`，能力矩阵还覆盖
+- 材料目录 `external/netlists/<工艺>/<电路>/` 下的网表由私有子模块跟踪，`external/pdk` 仅由本机提供，
+  不随仓库分发。真实网表端到端用例消费 `external/netlists/tsmc_n65/amp/dc/input.scs`，能力矩阵还覆盖
   下表中的其他电路/分析。
 - 基线网表内部以绝对路径 include PDK，跨机器需要等价材料布局。
 - 本机 `/dev/shm/pdk_cache` 已废弃，SPICEUnion 不再检查该路径。

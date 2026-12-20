@@ -104,7 +104,7 @@ ctest --preset default --output-on-failure
 预设需要你自己的 simulator 许可与本地 PDK。根 `external/` 的网表、profile、可复现实验、测试和
 文档由可选私有子模块管理，公开仓库只记录版本指针；PDK 不入库，wheel/sdist 不捆绑材料。
 网表中的既有绝对 include 需按本机 PDK 布局核对，检出源码不等于仿真环境已配置完成。
-共享网表统一位于 `external/netlists/<电路>/`。独立输入可先行纳入，正式评估方案由 `external/evaluators/<电路>/plans/` 声明。
+共享网表统一位于 `external/netlists/<工艺>/<电路>/`。独立输入可先行纳入，正式评估方案由 `external/evaluators/<电路>/plans/` 声明。
 公开构建与公共 CI 不要求私有材料，有权限的维护者按
 [私有材料接入](doc/usage/private_materials.md) 初始化并分别维护两个仓库。
 

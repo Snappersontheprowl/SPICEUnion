@@ -49,7 +49,7 @@ def spectre_amp_dc_netlist() -> Path | None:
     root = os.environ.get("SPICEUNION_SPECTRE_MATERIALS_DIR")
     if not root:
         return None
-    netlist = Path(root) / "external" / "netlists" / "amp" / "dc" / "input.scs"
+    netlist = Path(root) / "external" / "netlists" / "tsmc_n65" / "amp" / "dc" / "input.scs"
     return netlist if netlist.is_file() else None
 
 
