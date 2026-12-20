@@ -20,6 +20,7 @@
 
 ## 暂缓
 
+- **补偿 RC 设计变量** · 保留方案 A（目标阻值、容值）。方案 B 改用两个长度，方案 C 开放长宽与阵列数量，均暂缓。工艺波动与灵敏度验证独立推进，详见 [材料仓计划](external/TODO)。
 - **灵敏度与优化** · 按需扩展 AC、瞬态、双注入裕度、压差链、新工艺、温度、偏置和分档边界验证。输入等效、排序、可视化、GUI 对照及表达式坐标变换按下游需求推进。训练目标、规格和预算由下游确定。
 - **架构与接口** · 有双后端需求再评估 Python 包统一与发行。暂缓 evaluator 与 parser 分工调整、C ABI、C++ 与 Python 失败语义统一、`EvaluatorOptions`、模板或 DSL、Spectre Python 工作流冒烟测试。
 - **结果读取** · legacy sensitivity 样本与读取、PSFXL 瞬态、原生 PSF 解析、多曲线 DC、`DcSweep`、libpsf 分发与许可。
