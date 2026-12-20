@@ -9,6 +9,7 @@
 ## 本级模块职责
 
 - `external/`：存放本机外部依赖源码、构建目录或安装产物，例如用于验证的 `henjo/libpsf` 本地构建结果。
+- `virtuoso/` 存放指向本机 Virtuoso 工程仓库的软链接，方便在 VSCode 中查阅工程文档、设计库和启动工作区。仿真和测试均不依赖这些链接。
 - `runtime/`：存放本机运行 SPICEUnion、Spectre、Ngspice 或相关验证流程时产生的临时输入、输出和工作目录。
 - `archive/`：存放本地迁移备份，不作为源码或日常开发入口。
 
@@ -16,6 +17,7 @@
 
 - 本目录下的一级目录应使用稳定职责名，例如 `external/`、`runtime/`、`archive/`。
 - 外部依赖相关内容应放在 `external/<dependency_name>/` 下。
+- `virtuoso/<工程仓库名>` 与目标目录同名。通过链接编辑文件会直接修改源工程。移除入口时只删除软链接，保留目标目录。
 - 运行产物相关内容应放在 `runtime/<scenario_name>/` 下，场景名应能说明来源或用途。
 - 多次运行使用 `runtime/<scenario_name>/<YYYYMMDD_HHMMSS[_标识]>/`；合并既有数据时
   不覆盖同名文件，旧目录名和历史快照可原样保留。
