@@ -21,10 +21,11 @@ definition = read_circuit_definition(configuration)
 with open_circuit(configuration, output, sensitivity=True, method=method,
                   expected_definition_id=definition.fingerprint) as circuit:
     for state in states:
-        result = circuit.evaluate(state, sensitivity=True, parameters=columns)
+        result = circuit.evaluate(state, sensitivity=True, metrics=rows, parameters=columns)
 ```
 
 - `configuration` 指向私有配方，`output` 使用新的运行目录。`state` 包含完整物理参数。
+- `metrics` 选择指标行，`parameters` 选择求导列，逐次请求可以更换。求导范围是所选行与列的笛卡尔积。支持按需执行的配方在启动前核对每次请求的资源预算。
 - 仅性能任务在打开和请求时均指定 `sensitivity=False`，请求省略 `parameters`。
 - 配方声明可选的 `native_chain`、`finite_difference` 及求导列。检查结果的 `status` 和质量标记。
 - `core/` 定义物理类型，`evaluation/` 校验请求并约定配方协议，`circuit_evaluator.py` 管理一次请求的生命周期。

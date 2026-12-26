@@ -47,16 +47,20 @@ with open_circuit(configuration, output, sensitivity=True, max_workers=8) as cir
 
 ### 2.2 请求和返回值
 
-state包含电路配置暴露的完整网表参数，不是下游算法自由变量。
+物理接口接收完整网表状态。基准接口接收完整自由设计量和工艺量，由材料仓应用器件绑定并合并导数。
+每次请求可选择 `metrics` 和 `parameters`，返回所选行列的矩形结果。缺省指标由入口的配置决定。
+配方可为 `CircuitEvaluator` 提供 `plan_request(request, devices)`。执行器先校验整批计划，
+再在同一个请求锁内调用提供方的 `select_plan(plan)`，随后求值、恢复输入、回传分析记录。
+预算不满足时整批在启动前失败。提供方未注册计划时，选择返回行不保证底层分析减少。
 sensitivity必须显式声明，性能请求不传求导列，灵敏度请求必须给出列。
 同一状态一次取得指标值和所需导数，不要求算法先求性能再求同一中心的梯度。
 只请求性能时不执行原生或差分求导；纯性能所有者不准备求导进程组。
 只有差分需求的任务在打开时声明 `method='finite_difference'`，同样不准备原生进程组；
 后续不能在该所有者上请求原生。可选工作点读取只接受纯性能请求，避免把最后一个差分点误当中心结果。
 结果包含命名values/jacobian/status/metadata；Jacobian指标为行、网表参数为列，
-单位为指标单位除以参数单位。共享自由变量和概率坐标转换在yield_opt内完成。
+单位为指标单位除以参数单位。概率坐标和训练数据转换由下游完成。
 
-原生和差分仅有native_chain/finite_difference两种方法，不静默回退。
+物理层保留 `native_chain` 和 `finite_difference`。基准可显式提供混合或专用补算策略，调用方按返回的逐项来源和质量判定用途。
 旧“标称+每轴sigma，返回扰动性能”接口已废弃，不提供兼容转发。
 新工艺训练标签是实际导数，不能沿用旧响应CSV或旧delta模型的标签含义。
 

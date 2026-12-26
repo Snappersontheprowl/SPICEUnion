@@ -69,6 +69,31 @@ class CircuitEvaluatorTest(unittest.TestCase):
             return worker
         self.factory = factory
 
+    def test_preflight_all_plans_before_start_and_reselect_per_request(self):
+        plans = []
+
+        def factory(state):
+            provider = self.factory(state)
+            provider.select_plan = plans.append
+            return provider
+
+        def plan(request, devices):
+            if request.center['x'] > 3:
+                raise ValueError('over budget')
+            return request.metrics, request.parameters, devices
+
+        with CircuitEvaluator(definition(), factory, plan_request=plan) as evaluator:
+            with self.assertRaisesRegex(ValueError, 'over budget'):
+                evaluator.evaluate_many([{}, {'x': 4.}])
+            self.assertFalse(self.providers)
+            evaluator.evaluate(metrics=('f',))
+            evaluator.evaluate(metrics=('g',), parameters=('x',), method='finite_difference')
+            with self.assertRaisesRegex(ValueError, 'over budget'):
+                evaluator.evaluate({'x': 4.})
+            evaluator.evaluate(metrics=('f',))
+            self.assertEqual(len(self.providers), 1)
+            self.assertEqual(plans, [(('f',), (), ()), (('g',), ('x',), ()), (('f',), (), ())])
+
     def test_lazy_defaults_partial_axes_two_methods_and_result_lifetime(self):
         with CircuitEvaluator(definition(fallback='finite_difference'), self.factory) as evaluator:
             self.assertEqual(self.providers, [])

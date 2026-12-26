@@ -29,11 +29,14 @@ __all__ = [
 class CircuitEvaluator:
     """Lazy provider lifecycle; a whole request owns update/solve/read/restore."""
 
-    def __init__(self, definition: CircuitDefinition, provider_factory):
+    def __init__(self, definition: CircuitDefinition, provider_factory, *, plan_request=None):
         if not isinstance(definition, CircuitDefinition) or not callable(provider_factory):
             raise TypeError('CircuitDefinition and provider factory are required')
+        if plan_request is not None and not callable(plan_request):
+            raise TypeError('plan_request must be callable')
         self._definition = definition
         self._factory = provider_factory
+        self._plan_request = plan_request
         self._parameters = {p.name: p for p in definition.parameters}
         self._metrics = {m.name: m for m in definition.metrics}
         self._identity = definition.fingerprint
@@ -74,7 +77,7 @@ class CircuitEvaluator:
             else:
                 self._provider = None
 
-    def _evaluate(self, request: EvaluationRequest, operating_point_devices=()) -> JacobianResult:
+    def _evaluate(self, request: EvaluationRequest, operating_point_devices=(), plan=None) -> JacobianResult:
         center, metrics = request.center, request.metrics
         parameters = request.parameters
         self._start(center)
@@ -111,6 +114,11 @@ class CircuitEvaluator:
             return result
 
         try:
+            if self._plan_request is not None:
+                select = getattr(self._provider, 'select_plan', None)
+                if not callable(select):
+                    raise TypeError('Planned provider requires select_plan')
+                select(plan)
             if parameters:
                 result = SensitivityEvaluator(performance, native).evaluate_prepared(request)
             else:
@@ -163,7 +171,11 @@ class CircuitEvaluator:
             if self._phase in ('closed', 'failed'):
                 raise RuntimeError('Evaluator is '+self._phase+'; create a new owner explicitly')
             requests = prepare_batch(self.definition, states, metrics, parameters, method)
-            return [self._evaluate(request, operating_point_devices) for request in requests]
+            # Compile all plans before allocating any solver in the batch.
+            plans = [self._plan_request(req, tuple(operating_point_devices))
+                     if self._plan_request is not None else None for req in requests]
+            return [self._evaluate(req, operating_point_devices, plan)
+                    for req, plan in zip(requests, plans)]
 
     def get_stats_snapshot(self):
         with self._lock:
