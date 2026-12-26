@@ -48,7 +48,12 @@ with open_circuit(configuration, output, sensitivity=True, max_workers=8) as cir
 ### 2.2 请求和返回值
 
 物理接口接收完整网表状态。基准接口接收完整自由设计量和工艺量，由材料仓应用器件绑定并合并导数。
-每次请求可选择 `metrics` 和 `parameters`，返回所选行列的矩形结果。缺省指标由入口的配置决定。
+每次请求都可选择 `metrics` 和 `parameters`。列名序列表示矩形结果，所有指标共用同一组列。省略指标时使用入口配置。
+支持稀疏求导的配方接受逐行映射，例如 `parameters={"gain": ("width",), "current": ("length",), "voltage": ()}`。
+此时指标默认由映射键决定，显式传入的 `metrics` 必须与键集合一致。每行列名须唯一，空行仅求性能，整个映射至少包含一项导数。
+列并集保存在 `metadata["parameters"]`，逐行选择保存在 `metadata["parameters_by_metric"]`。未请求项在导数和状态字典中没有键。
+失败项保留 `None` 和具体状态，成功的零导数使用 `0.0` 和 `complete`。同一物理列的差分共用扰动，各扰动只选择该列需要的指标。
+未接入逐行计划的配方在启动前拒绝稀疏请求。
 配方可为 `CircuitEvaluator` 提供 `plan_request(request, devices)`。执行器先校验整批计划，
 再在同一个请求锁内调用提供方的 `select_plan(plan)`，随后求值、恢复输入、回传分析记录。
 预算不满足时整批在启动前失败。提供方未注册计划时，选择返回行不保证底层分析减少。

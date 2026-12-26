@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass
 import re
 from types import MappingProxyType
 
-from .values import axis_names, digest, finite_real
+from .values import axis_names, digest, finite_real, parameter_axes
 
 
 STENCIL_OFFSETS = MappingProxyType({"central": (-1, 1), "forward": (1, 2), "backward": (-1, -2)})
@@ -154,12 +154,11 @@ class CircuitDefinition:
         """Validate named selections without owning a solver or a runtime state."""
         if method not in ('native_chain', 'finite_difference'):
             raise ValueError('Unknown derivative method')
-        rows = axis_names(tuple(m.name for m in self.metrics) if metrics is None else metrics, 'metrics')
-        columns = axis_names(parameters, 'parameters', empty=True)
+        rows, columns, selected = parameter_axes(metrics, parameters, tuple(m.name for m in self.metrics))
         if set(rows)-{m.name for m in self.metrics} or set(columns)-{p.name for p in self.parameters}:
             raise ValueError('Unknown metric/derivative parameter')
         supported = {(c.method, m, p) for c in self.derivative_capabilities for m in c.metrics for p in c.parameters}
-        if any((method, m, p) not in supported for m in rows for p in columns):
+        if any((method, m, p) not in supported for m in rows for p in (selected[m] if selected else columns)):
             raise ValueError('Requested derivative capability is not published')
         return rows, columns
 

@@ -94,6 +94,60 @@ class CircuitEvaluatorTest(unittest.TestCase):
             self.assertEqual(len(self.providers), 1)
             self.assertEqual(plans, [(('f',), (), ()), (('g',), ('x',), ()), (('f',), (), ())])
 
+    def test_sparse_stencils_share_probes_and_select_outputs(self):
+        log = []
+
+        def factory(state):
+            owner = self.factory(state)
+            owner.select_plan = log.append
+            return owner
+
+        with CircuitEvaluator(definition(), factory, plan_request=lambda request, _: request.metrics) as evaluator:
+            selected = {'f': ('x', 'z'), 'g': ('z',)}
+            result = evaluator.evaluate(parameters=selected, method='finite_difference')
+            self.assertEqual(log, [('f', 'g'), ('f',), ('f',), ('f', 'g'), ('f', 'g')])
+            self.assertEqual(result.metadata['solver_groups'], 5)
+            self.assertEqual(result.metadata['parameters_by_metric'], selected)
+            self.assertEqual(tuple(result.jacobian['g']), ('z',))
+            self.assertEqual(tuple(result.metadata['provenance']['g']), ('z',))
+            self.assertNotIn('g', result.metadata['stencil_responses'][0]['metrics'])
+            self.assertAlmostEqual(result.jacobian['f']['x'], 4.)
+            self.assertAlmostEqual(result.jacobian['g']['z'], 2.)
+            self.assertTrue(result.complete)
+
+    def test_sparse_capabilities_validate_pairs_and_reject_before_start(self):
+        from spectre_interactive.core.definition import DerivativeCapability
+        caps = tuple(DerivativeCapability('finite_difference', (p,), (m,), ('verified',))
+                     for m, p in [('f', 'x'), ('g', 'z')])
+        spec = definition(derivative_capabilities=caps)
+        spec.validate_request(parameters={'f': ('x',), 'g': ('z',)}, method='finite_difference')
+        with CircuitEvaluator(spec, self.factory, plan_request=lambda req, _: req.metrics) as evaluator:
+            for rows, columns in [
+                    (None, {}), (None, {'f': ()}), (None, {'f': 'x'}), (None, {'f': ('x', 'x')}),
+                    (None, {'bad': ('x',)}), (('g',), {'f': ('x',)}), (None, {'f': ('z',)}),
+                    (None, {'g': ('unknown',)}), (None, ('x', 'z'))]:
+                with self.subTest(columns=columns), self.assertRaises(ValueError):
+                    evaluator.evaluate(metrics=rows, parameters=columns, method='finite_difference')
+            self.assertFalse(self.providers)
+
+    def test_sparse_native_missing_and_unrequested_cells(self):
+        def factory(state):
+            owner = self.factory(state)
+            owner.select_plan = lambda plan: setattr(owner, 'selection', plan)
+
+            def native(state, parameters, metrics):
+                return JacobianResult({'f': 1., 'g': 2.}, {'f': {'x': 0.}, 'g': {'z': None}},
+                                      {'f': {'x': 'complete'}, 'g': {'z': 'failed'}}, 'native_chain')
+            owner.native = native
+            return owner
+
+        with CircuitEvaluator(definition(), factory, plan_request=lambda req, _: req.parameters_by_metric) as evaluator:
+            result = evaluator.evaluate(parameters={'f': ('x',), 'g': ('z',)})
+            self.assertEqual(result.jacobian['f'], {'x': 0.})
+            self.assertEqual(result.jacobian['g'], {'z': None})
+            self.assertIn('failed', result.status['g']['z'])
+            self.assertFalse(result.complete)
+
     def test_lazy_defaults_partial_axes_two_methods_and_result_lifetime(self):
         with CircuitEvaluator(definition(fallback='finite_difference'), self.factory) as evaluator:
             self.assertEqual(self.providers, [])

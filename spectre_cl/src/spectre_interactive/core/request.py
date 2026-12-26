@@ -37,3 +37,4 @@ class EvaluationRequest:
     schemes: dict[str, str]
     # Keyed by direction and signed step multiple, in solver order.
     probes: Mapping[tuple[str, int], dict[str, float]]
+    parameters_by_metric: dict[str, tuple[str, ...]] | None = None

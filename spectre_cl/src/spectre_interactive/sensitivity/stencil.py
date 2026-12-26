@@ -54,21 +54,24 @@ def prepare_directions(state, directions, metrics, method, steps, fallback, sche
     )
 
 
-def fill_missing(request, performance, result, provenance, reasons):
+def fill_missing(request, performance, result, provenance, reasons, *, probe_performance=None):
     """Use each prepared probe at most once, across all requested metrics."""
     directions, metrics = request.directions, request.metrics
     method, fallback = request.method, request.fallback
     steps, schemes, probes = request.steps, request.schemes, request.probes
     # One full-state stencil per needed coordinate serves every missing metric.
-    needed = {n for n in directions if any(result.status[m][n] != "complete" for m in metrics)}
-    responses = {key: performance(probe) for key, probe in probes.items() if key[0] in needed}
+    needed = {n for m in metrics for n, status in result.status[m].items() if status != "complete"}
+    responses = {key: (probe_performance(key, probe) if probe_performance else performance(probe))
+                 for key, probe in probes.items() if key[0] in needed}
     for row in responses.values():
         for m in metrics:
             if row.get(m) is not None:
                 finite_real(row[m], m)
     stencil_jacobian = {m: {} for m in metrics}
     for metric in metrics:
-        for name in needed:
+        for name in result.status[metric]:
+            if name not in needed:
+                continue
             offsets = STENCIL_OFFSETS[schemes[name]]
             a, z = (responses[name, i].get(metric) for i in offsets)
             available = result.values[metric] is not None and a is not None and z is not None
@@ -88,5 +91,5 @@ def fill_missing(request, performance, result, provenance, reasons):
     result.metadata.update(state_evaluations=(1 if method == "finite_difference" else 0)+len(responses),
         steps=steps, schemes=schemes, fallback=fallback, fallback_reasons=reasons,
         stencil_jacobian=stencil_jacobian,
-        stencil_responses=[{"direction": n, "sign": offset, "metrics": {m: row.get(m) for m in metrics}}
+        stencil_responses=[{"direction": n, "sign": offset, "metrics": {m: row.get(m) for m in metrics if n in result.status[m]}}
                            for (n, offset), row in responses.items()])

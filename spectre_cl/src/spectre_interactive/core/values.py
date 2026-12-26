@@ -1,5 +1,6 @@
 """Scalar, axis and fingerprint rules shared by physical contracts."""
 
+from collections.abc import Mapping
 import hashlib
 import json
 import math
@@ -26,3 +27,17 @@ def axis_names(values, label, *, empty=False):
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'),
                                     allow_nan=False).encode()).hexdigest()
+
+def parameter_axes(metrics, parameters, defaults):
+    """Normalize rectangular axes or an ordered per-metric selection."""
+    if not isinstance(parameters, Mapping):
+        rows = axis_names(defaults if metrics is None else metrics, 'metrics')
+        return rows, axis_names(parameters, 'parameters', empty=True), None
+    rows = axis_names(tuple(parameters) if metrics is None else metrics, 'metrics')
+    if set(rows) != parameters.keys():
+        raise ValueError('Sparse parameter keys must match the requested metrics')
+    selected = {m: axis_names(parameters[m], 'parameters for '+m, empty=True) for m in rows}
+    columns = tuple(dict.fromkeys(n for row in selected.values() for n in row))
+    if not columns:
+        raise ValueError('A sparse request requires at least one derivative')
+    return rows, columns, selected

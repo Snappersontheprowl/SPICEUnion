@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from copy import deepcopy
+from dataclasses import replace
 from itertools import chain
 import logging
 import threading
@@ -95,15 +96,15 @@ class CircuitEvaluator:
         groups = 0
         raw_state = None
 
-        def performance(state):
+        def performance(state, rows=metrics):
             nonlocal groups, raw_state
             values = self._provider.performance(dict(state))
             groups += 1
             self._stats['solver_groups'] += 1
             raw_state = dict(state)
-            if not isinstance(values, Mapping) or set(metrics)-values.keys():
+            if not isinstance(values, Mapping) or set(rows)-values.keys():
                 raise ValueError('Performance provider omitted requested metrics')
-            return {m: None if values[m] is None else finite_real(values[m], m) for m in metrics}
+            return {m: None if values[m] is None else finite_real(values[m], m) for m in rows}
 
         def native(state, columns, rows):
             nonlocal groups, raw_state
@@ -114,20 +115,30 @@ class CircuitEvaluator:
             return result
 
         try:
+            probe_performance = None
             if self._plan_request is not None:
                 select = getattr(self._provider, 'select_plan', None)
                 if not callable(select):
                     raise TypeError('Planned provider requires select_plan')
-                select(plan)
+                center_plan, probes = plan
+                select(center_plan)
+
+                if probes:
+                    def probe_performance(key, state):
+                        rows, probe_plan = probes[key]
+                        select(probe_plan)
+                        return performance(state, rows)
+
             if parameters:
-                result = SensitivityEvaluator(performance, native).evaluate_prepared(request)
+                result = SensitivityEvaluator(performance, native).evaluate_prepared(
+                    request, probe_performance=probe_performance)
             else:
                 result = JacobianResult(performance(center), {m: {} for m in metrics},
                                         {m: {} for m in metrics}, 'performance')
             restore_started = time.perf_counter()
             self._provider.restore(dict(center))
             restore_seconds = time.perf_counter()-restore_started
-            validate_result(result, metrics, parameters)
+            validate_result(result, metrics, request.parameters_by_metric or parameters)
             result = deepcopy(result)
             snapshot = self._provider.snapshot()
             if not isinstance(snapshot, dict):
@@ -145,6 +156,8 @@ class CircuitEvaluator:
                 seconds=time.perf_counter()-started, restore_seconds=restore_seconds,
                 restored_input_state=True, raw_result_state=raw_state,
                 request_index=self._stats['requests_completed'])
+            if request.parameters_by_metric:
+                result.metadata['parameters_by_metric'] = dict(request.parameters_by_metric)
             if operating_point_devices:
                 from .operating_point import collect_operating_points
                 result.metadata.update(collect_operating_points(result.metadata, operating_point_devices))
@@ -154,6 +167,23 @@ class CircuitEvaluator:
             self._stats['requests_failed'] += 1
             self._invalidate()
             raise
+
+    def _compile(self, request, devices):
+        if self._plan_request is None:
+            if request.parameters_by_metric:
+                raise ValueError('This recipe does not support sparse requests')
+            return None
+        center = self._plan_request(request, tuple(devices))
+        probes = {}
+        if request.parameters_by_metric and request.probes:
+            # One pair of perturbations per shared physical coordinate. Each
+            # perturbation needs only the outputs that depend on that column.
+            for key, state in request.probes.items():
+                rows = tuple(m for m, row in request.parameters_by_metric.items() if key[0] in row)
+                probe = replace(request, center=state, metrics=rows, parameters=(), parameters_by_metric=None,
+                                directions={}, schemes={}, steps={}, probes={}, fallback=None)
+                probes[key] = rows, self._plan_request(probe, ())
+        return center, probes
 
     def evaluate(self, state=None, *, metrics=None, parameters=(), method='native_chain'):
         """Empty parameters requests values only; derivatives use configured steps."""
@@ -172,8 +202,7 @@ class CircuitEvaluator:
                 raise RuntimeError('Evaluator is '+self._phase+'; create a new owner explicitly')
             requests = prepare_batch(self.definition, states, metrics, parameters, method)
             # Compile all plans before allocating any solver in the batch.
-            plans = [self._plan_request(req, tuple(operating_point_devices))
-                     if self._plan_request is not None else None for req in requests]
+            plans = [self._compile(req, operating_point_devices) for req in requests]
             return [self._evaluate(req, operating_point_devices, plan)
                     for req, plan in zip(requests, plans)]
 

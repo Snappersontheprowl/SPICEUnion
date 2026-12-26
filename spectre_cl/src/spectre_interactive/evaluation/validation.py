@@ -4,7 +4,7 @@ from collections.abc import Mapping
 
 from ..core.definition import CircuitDefinition, STENCIL_OFFSETS
 from ..core.request import EvaluationRequest, PhysicalProbes
-from ..core.values import axis_names
+from ..core.values import parameter_axes
 
 
 def validate_service_request(*, sensitivity, parameters, method,
@@ -46,21 +46,19 @@ def prepare_batch(definition: CircuitDefinition, states, metrics, parameters, me
     specs = {p.name: p for p in definition.parameters}
     if method not in ('native_chain', 'finite_difference'):
         raise ValueError('Only native_chain and finite_difference are supported')
+    metrics, parameters, selected = parameter_axes(metrics, parameters, tuple(m.name for m in definition.metrics))
     if definition.derivative_capabilities:
-        metrics, parameters = definition.validate_request(metrics=metrics, parameters=parameters, method=method)
-    else:
-        metrics = axis_names(tuple(m.name for m in definition.metrics) if metrics is None else metrics, 'metrics')
-        parameters = axis_names(parameters, 'parameters', empty=True)
-        if set(metrics)-{m.name for m in definition.metrics} or set(parameters)-specs.keys():
-            raise ValueError('Unknown metric/derivative parameter')
+        definition.validate_request(metrics=metrics, parameters=selected or parameters, method=method)
+    elif set(metrics)-{m.name for m in definition.metrics} or set(parameters)-specs.keys():
+        raise ValueError('Unknown metric/derivative parameter')
     fallback = definition.fallback if method == 'native_chain' else None
     for name in parameters:
         if specs[name].difference is None:
             raise ValueError('No derivative policy configured: '+name)
-    return [_prepare_state(specs, state, metrics, parameters, method, fallback) for state in states]
+    return [_prepare_state(specs, state, metrics, parameters, method, fallback, selected) for state in states]
 
 
-def _prepare_state(specs, state, metrics, parameters, method, fallback):
+def _prepare_state(specs, state, metrics, parameters, method, fallback, selected):
     if not isinstance(state, Mapping) or set(state)-specs.keys():
         raise ValueError('State must map known physical parameters to numbers')
     center = {name: spec.check(state.get(name, spec.default)) for name, spec in specs.items()}
@@ -75,5 +73,5 @@ def _prepare_state(specs, state, metrics, parameters, method, fallback):
     return EvaluationRequest(
         center=center, metrics=metrics, parameters=parameters, method=method,
         directions={name: {name: 1.} for name in parameters}, fallback=fallback,
-        steps=steps, schemes=schemes, probes=PhysicalProbes(center, probes),
+        steps=steps, schemes=schemes, probes=PhysicalProbes(center, probes), parameters_by_metric=selected,
     )
