@@ -10,6 +10,8 @@ VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vsco
 
 [频域指标提取](src/spectre_interactive/README.md#calc_ugbw_and_pmac_data)区分普通 AC 和 STB 返回比。通用裕度计算在无交越或交越不明确时抛出 `ValueError`。
 
+`sigma_traces` 默认严格检查 ACMatch 贡献列。需要逐项补算的配方可指定 `allow_missing=True`，此时缺列在对应频点记为复数 NaN。调用方须在返回前将其转为缺项或补算，重复列、错误格式和截断文件仍会报错。
+
 ## 固定电路评估
 
 从包根读取物理定义，按任务打开服务，在样本循环外管理会话。

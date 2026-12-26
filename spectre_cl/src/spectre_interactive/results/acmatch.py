@@ -6,7 +6,11 @@ from pathlib import Path
 from .structures import tokens as parse_tokens
 
 
-def sigma_traces(path, expected):
+def sigma_traces(path, expected, *, allow_missing=False):
+    """Optionally mark omitted contributors as complex NaN, retaining the frequency grid.
+
+    Malformed reports, unexpected contributors and invalid sigmas always fail.
+    """
     expected = tuple(expected)
     if not expected or len(expected) != len(set(expected)):
         raise ValueError('Unique nonempty contributors required')
@@ -26,12 +30,20 @@ def sigma_traces(path, expected):
     if not tokens or tokens[-1] != 'END':
         raise ValueError('Incomplete ACMatch values')
     axis, traces, frame, i = [], {n: [] for n in expected}, set(), 0
+
+    def finish_frame(message):
+        missing = traces.keys() - frame
+        if missing and not allow_missing:
+            raise ValueError(message)
+        for name in missing:
+            traces[name].append(complex(math.nan, math.nan))
+
     while i < len(tokens)-1:
         name, value = tokens[i:i+2]
         i += 2
         if name == 'freq':
-            if axis and frame != set(expected):
-                raise ValueError('Incomplete ACMatch frame')
+            if axis:
+                finish_frame('Incomplete ACMatch frame')
             frequency = float(value)
             if not math.isfinite(frequency) or frequency <= 0:
                 raise ValueError('Invalid ACMatch frequency')
@@ -47,6 +59,7 @@ def sigma_traces(path, expected):
             frame.add(name)
         else:
             raise ValueError('Unexpected/duplicate native contributor: '+str(name))
-    if not axis or frame != set(expected) or any(b <= a for a, b in zip(axis, axis[1:])):
+    finish_frame('Incomplete ACMatch final frame')
+    if not axis or any(b <= a for a, b in zip(axis, axis[1:])):
         raise ValueError('Invalid ACMatch axis or final frame')
     return axis, traces

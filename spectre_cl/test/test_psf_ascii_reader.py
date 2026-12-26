@@ -33,6 +33,14 @@ class ComplexSweepReaderTest(unittest.TestCase):
             self.assertEqual(sigma_traces(path, ('p',)), ([10.], {'p': [3+4j]}))
             with self.assertRaisesRegex(ValueError, 'final frame'):
                 sigma_traces(path, ('p', 'q'))
+            path.write_text(path.read_text().replace('END', '"freq" 20\n"q" (1 2 3 0)\nEND'))
+            axis, data = sigma_traces(path, ('p', 'q'), allow_missing=True)
+            self.assertEqual(axis, [10., 20.])
+            self.assertEqual((data['p'][0], data['q'][1]), (3+4j, 1+2j))
+            self.assertTrue(math.isnan(data['p'][1].real) and math.isnan(data['q'][0].imag))
+            path.write_text(path.read_text().replace('END', ''))
+            with self.assertRaisesRegex(ValueError, 'Incomplete ACMatch values'):
+                sigma_traces(path, ('p', 'q'), allow_missing=True)
 
     def test_nonfinite_complex_values_are_preserved_not_dropped(self):
         for value in ('nan 0', '0 NaN', 'inf 0', '0 -Inf'):
