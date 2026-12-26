@@ -4,7 +4,7 @@
 
 ## P0 · 发布与集成
 
-- [ ] 验收主仓 `ci-eda-free` 的 Python 3.10/3.12、C++ 绑定与 wheel 测试。将材料仓 `SPICEUNION_REF` 指向对应的公开提交，验收 `ci-profiles`。
+- [ ] 将材料仓 Actions 变量 `SPICEUNION_REF` 指向已通过主仓 CI 的完整提交 SHA，确认 `ci-profiles` 的 Python 3.10 和 3.12 任务均实际执行并通过。
 
 ## P1 · 常驻仿真稳定性
 

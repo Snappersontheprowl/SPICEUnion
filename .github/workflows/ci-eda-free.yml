@@ -45,7 +45,7 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -193,15 +193,15 @@ jobs:
         run: >
           ctest --preset "${{ matrix.preset }}"
           --output-on-failure
-          --output-junit "results-${{ matrix.preset }}.xml"
+          --output-junit "$GITHUB_WORKSPACE/results-${{ matrix.preset }}.xml"
 
       - name: Upload test results (JUnit)
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: results-${{ matrix.preset }}
           path: results-${{ matrix.preset }}.xml
-          if-no-files-found: warn
+          if-no-files-found: error
 
   wheel-smoke:
     # P-b：单仓构建 wheel 并做 import + doctor 冒烟（无 EDA，不需要 OCP sibling）。
@@ -211,7 +211,7 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
