@@ -56,6 +56,35 @@ with open_circuit(config_path, run_dir, sensitivity=False,
 
 `resources.py` 约束本机同用户最多 40 个受管进程，每进程 1 个线程。
 
+## Ngspice 批处理
+
+`runtime.ngspice.NgspiceBatch` 面向可信网表。使用显式指定的可执行文件，省略时依次查 `SPICEUNION_NGSPICE` 和 PATH 的 `ngspice`。构造时读取版本，后续每个状态分配一个独立目录并运行一次 `-n -b`，与 Spectre 共用进程名额。模型目录通过软链接挂入，仅用于读取。工作目录隔离不限制网表自身的文件访问。
+
+```python
+from spectre_interactive.runtime.ngspice import NgspiceBatch
+
+runner = NgspiceBatch(timeout=60)
+result = runner.run(
+    "local/runtime/rc", "tb/run.cir",
+    inputs={"tb/run.cir": "run.cir", "parts/rc.inc": "rc.inc"},
+    parameters={"res": 1e3}, scalars=("half",),
+    tables={"response.dat": ("frequency", "gain")},
+)
+frequency, gain = result.tables["response.dat"].T
+print(result.scalars["half"], result.directory, runner.version)
+```
+
+- `inputs` 映射批次内路径到本机源文件，保留相对层次。可通过 `model_dirs` 以同样方式指定模型目录。数值参数写入批次根的 `parameters.inc`，可用 `parameter_file` 改名。示例网表从 `tb/` 引用 `../parameters.inc` 和 `../parts/rc.inc`。
+- `scalars` 读取日志中的具名数值。实数表由测试台设置 `wr_singlescale` 和 `wr_vecnames` 后以 `wrdata` 输出到入口网表所在目录。复数请显式拆成实部与虚部，或幅度与相位。控制块末尾加 `quit`，避免重复执行。
+- 每批保留 `batch.json`、`ngspice.log`、输入和结果。超时抛出 `TimeoutError`。非零退出、分析错误、缺失或重复读数、非法表头和非有限值抛出 `NgspiceError`。电路配方负责核对扫描范围、采样点与物理单位。
+- 当前只提供独立批处理。固定电路由 `open_circuit` 选择已发布配方。后续配方可在 `CircuitProvider.performance` 中调用本入口，不需要启动 Spectre 会话或读取 PSF。
+
+[完整 RC 示例与测试](../../test/test_ngspice_batch.py)包含两组阻值、并发、恢复、超时和异常读数。在主仓根运行以下命令可启用真实 Ngspice 测试。
+
+```bash
+SPICEUNION_NGSPICE=/path/to/ngspice python -m unittest discover -s spectre_cl/test -p test_ngspice_batch.py
+```
+
 ## 下游批量评估
 
 `CircuitService.evaluate_many(states, sensitivity=False)` 与单点请求共用评估器的执行路径。

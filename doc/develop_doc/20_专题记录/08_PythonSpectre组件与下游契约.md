@@ -1,6 +1,6 @@
 # Python Spectre 组件与下游契约
 
-状态：active；最后核对：2026-12-26。
+状态：active；最后核对：2026-12-29。
 范围：Python + Spectre 固定电路评估与 `yield_opt` 接入。C++ 绑定独立维护。
 
 ## 1. 职责边界
@@ -15,6 +15,10 @@
 
 原生链和最终指标差分均由SPICEUnion执行；算法不组织电路差分探针或解释PDK。
 外部材料不依赖yield_opt或试验脚本。公开主仓不导入私有电路正文，配置装配时才加载提供方。
+
+### 独立 Ngspice 网表
+
+`service.py` 按配置加载材料配方，`CircuitEvaluator` 通过 `CircuitProvider` 请求性能或导数。这两层不要求 Spectre 会话。常驻进程、交互命令和 PSF 读取由具体配方选用。独立 [Ngspice 批处理](../../../spectre_cl/src/spectre_interactive/README.md#ngspice-批处理)复用资源限制，按状态隔离运行并读取标量和实数表。正式基准与求导能力仍由配方单独发布。
 
 ## 2. 正式交互
 

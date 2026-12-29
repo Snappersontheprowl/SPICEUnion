@@ -33,7 +33,7 @@ with open_circuit(configuration, output, sensitivity=True, method=method,
 - `core/` 定义物理类型，`evaluation/` 校验请求并约定配方协议，`circuit_evaluator.py` 管理一次请求的生命周期。
 - `runtime/` 管理进程通信和命令构造，`results/` 解析原始记录，`sensitivity/` 计算导数。
 - 批量请求使用 `circuit.evaluate_many(states, sensitivity=False)`，整批静态预检通过后按序执行，运行异常时停止。
-- 独立网表实验直接使用 `InteractiveSession`，由实验脚本负责解析和快照。
+- 独立 Spectre 网表实验使用 `InteractiveSession`。独立 Ngspice 网表使用 [NgspiceBatch](src/spectre_interactive/README.md#ngspice-批处理)，按状态启动批处理并读取测量值和实数表。
 
 下游责任边界见主文档中的
 [Python Spectre 组件与下游契约](../doc/develop_doc/20_专题记录/08_PythonSpectre组件与下游契约.md)，

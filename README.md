@@ -129,6 +129,8 @@ ParameterState batch
 
 - `spectre_cl/src/spectre_interactive/` owns physical evaluation, process limits,
   persistent Spectre sessions, PSF readers and sensitivity calculations.
+- [NgspiceBatch](spectre_cl/src/spectre_interactive/README.md#ngspice-批处理) runs standalone
+  Ngspice decks in isolated directories and reads measurements and real-valued tables.
 - The optional private `external/` submodule provides circuit recipes and metrics.
 - Use `open_circuit` for published circuits and `InteractiveSession` for standalone deck experiments.
 
