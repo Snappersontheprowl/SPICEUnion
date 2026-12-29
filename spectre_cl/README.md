@@ -3,6 +3,8 @@
 本目录保留既有 `spectre_interactive` 能力，由 **SPICEUnion 统一维护和提交**，
 不是独立 Git 仓库。下游通过固定电路服务提交物理状态。
 
+[Xyce 单批次执行](src/spectre_interactive/README.md#xyce-单批次执行)提供独立的 Python 网表执行和结果读取入口。
+
 项目整体定位与非目标以[项目章程](../doc/develop_doc/00_项目总览/00_项目章程.md)为准；
 本文只说明 Python Spectre 组件的职责、使用方式与接入契约，不另立项目定位。
 VSCode 开发时打开 SPICEUnion 根目录，共享设置统一位于根 `.vscode/`，

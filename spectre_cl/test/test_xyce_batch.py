@@ -1,0 +1,119 @@
+"""Xyce file contracts and isolated solver calls without proprietary materials."""
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from spectre_interactive.results.xyce import read_measurements, read_sweeps
+from spectre_interactive.runtime.xyce import XyceBatch
+
+
+class XyceTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.deck = self.root/'divider.cir'
+        self.deck.write_text('test\n')
+        self.binary = self.root/'solver'
+        self.binary.write_text("""#!/bin/sh
+if [ "$1" = "-v" ]; then echo "Xyce Release fixture"; exit 0; fi
+case "$(cat "$3")" in
+  stop) echo 'stopping'; sleep 20 ;;
+  bad) echo 'failed'; exit 11 ;;
+  empty) exit 0 ;;
+  fail) echo 'Time step too small' ;;
+esac
+echo 'VOLTS = 0.5' > result.mt0
+""")
+        self.binary.chmod(0o700)
+
+    def test_measurements(self):
+        self.deck.write_text('V = 1.23e-5\nDELAY = FAILED\n')
+        self.assertEqual(read_measurements(self.deck, required=['V']), {'V': 1.23e-5, 'DELAY': None})
+        for key in ('DELAY', 'UNKNOWN'):
+            with self.assertRaises(ValueError):
+                read_measurements(self.deck, required=[key])
+        for data in ('', 'A = 1\nA = 2', 'A = nan', 'A = inf', 'A', 'A = ', 'A = 1x'):
+            self.deck.write_text(data)
+            with self.assertRaises(ValueError):
+                read_measurements(self.deck)
+
+    def test_sweeps(self):
+        end = 'End of Xyce(TM) Parameter Sweep\n'
+        self.deck.write_text('Index {x} V(a)\n0 0 1\n1 1 2\n0 0 3\n'+end)
+        a, b = read_sweeps(self.deck)
+        self.assertEqual(a.columns, ('{x}', 'V(a)'))
+        self.assertEqual(a.rows, ((0., 1.), (1., 2.)))
+        self.assertEqual(b.rows, ((0., 3.),))
+        for data in ('', '1 1\n'+end, '0 0\n2 0\n'+end, '0 nan\n'+end,
+                     '0 0\n', '0\n'+end, '0 0\n'+end+'1 1'):
+            self.deck.write_text('Index V(a)\n'+data)
+            with self.assertRaises(ValueError):
+                read_sweeps(self.deck)
+
+    def test_selection_and_isolation(self):
+        with patch.dict(os.environ, SPICEUNION_XYCE=str(self.binary)):
+            solver = XyceBatch()
+            self.assertEqual(solver.executable, self.binary)
+            with self.assertRaises(FileNotFoundError):
+                XyceBatch(self.root/'absent')
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(lambda n: solver.run(self.deck, self.root/n, measurements=1), ('a', 'b')))
+        self.assertNotEqual(results[0].output, results[1].output)
+        for result in results:
+            self.assertEqual(result.measurements[0]['VOLTS'], .5)
+            meta = json.loads((result.output/'batch.json').read_text())
+            self.assertEqual((meta['status'], meta['returncode']), ('completed', 0))
+            self.assertEqual(meta['executable_sha256'], solver.sha256)
+        with self.assertRaises(FileExistsError):
+            solver.run(self.deck, self.root/'a', measurements=1)
+
+    def test_solver_errors_and_timeout(self):
+        solver = XyceBatch(self.binary, timeout=.3)
+        for case, error in (('stop', subprocess.TimeoutExpired), ('empty', ValueError),
+                            ('fail', RuntimeError), ('bad', RuntimeError)):
+            self.deck.write_text(case)
+            out = self.root/case
+            with self.assertRaises(error):
+                solver.run(self.deck, out, measurements=1)
+            record = json.loads((out/'batch.json').read_text())
+            self.assertEqual(record['status'], 'failed')
+            self.assertTrue((out/'xyce.log').exists())
+            if case == 'stop':
+                self.assertLess(record['returncode'], 0)
+        self.deck.write_text('test')
+        with self.assertRaises(ValueError):
+            solver.run(self.deck, self.root/'missing', measurements=2)
+
+    @unittest.skipUnless(os.environ.get('SPICEUNION_XYCE') or shutil.which('Xyce'), 'Xyce not installed')
+    def test_real_relative_include_and_transient(self):
+        solver = XyceBatch()
+        (self.root/'pair.inc').write_text('R1 vin vout 1k\nR2 vout 0 1k\n')
+        self.deck.write_text("""DC divider
+V1 vin 0 DC 0
+.include "pair.inc"
+.dc V1 -1 1 0.5
+.print dc V(vout)
+.end
+""")
+        result = solver.run(self.deck, self.root/'dc', sweeps=1)
+        self.assertEqual(result.sweeps[0].rows, ((-.5,), (-.25,), (0.,), (.25,), (.5,)))
+        self.deck.write_text("""RC step
+V1 vin 0 PULSE(0 1 1n 1n 1n 20u 40u)
+R1 vin vout 1k
+C1 vout 0 1n
+.tran 0.1u 10u
+.meas tran LAST find V(vout) at=10u
+.meas tran HALF when V(vout)=0.5 rise=1
+.end
+""")
+        result = solver.run(self.deck, self.root/'tran', measurements=1, required=('LAST', 'HALF'))
+        self.assertAlmostEqual(result.measurements[0]['LAST'], 1., delta=.001)
+        self.assertAlmostEqual(result.measurements[0]['HALF'], 6.95e-7, delta=3e-9)
+        self.assertEqual(set(self.root.glob('*.mt*')), set())

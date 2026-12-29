@@ -13,6 +13,25 @@
 正式下游通过 `service.open_circuit` 提交完整物理参数状态，不再传入解析回调；
 私有材料中，`external/netlists/` 维护固定网表，`external/evaluators/` 维护指标公式和求导配方。
 
+## Xyce 单批次执行
+
+Python 可以独立运行 Xyce 网表。只提供命令行批处理和两种文本结果的读取。C++ 后端、Spectre 常驻会话和电路发布流程保持原状。
+
+```python
+from spectre_interactive.runtime.xyce import XyceBatch
+
+solver = XyceBatch(timeout=120)
+result = solver.run("examples/step.cir", "local/runtime/step", measurements=1, required=("HALF",))
+print(result.measurements[0]["HALF"])
+```
+
+示例中的输入由调用方提供，需包含名为 `HALF` 的瞬态测量。可执行文件按显式路径、`SPICEUNION_XYCE`、PATH 的 `Xyce` 依次选择。每次使用全新输出目录，Xyce 直接读取原网表和相对引用。保留 `batch.json`、`xyce.log` 和以 `result` 命名的原始文件。每个求解进程采用单线程环境，超时终止该进程组。
+
+- `measurements=N` 要求连续的 `.mt0` 至 `.mt<N-1>`，每个文件是一组测量。必需字段缺失或失败时报错，其余显式 `FAILED` 保留为 `None`。
+- `sweeps=N` 要求带 Index 的 `.prn` 恰好有 N 段。通过 `result.sweeps[i].columns`、`.rows` 获取列名和数据。点序中断、非有限值或文件截断时报错，具体扫描范围和工况由电路层校验。
+
+完整自包含网表和异常测试见 [test_xyce_batch.py](../../test/test_xyce_batch.py)。
+
 ## 无仿真电路定义
 
 `service.read_circuit_definition(configuration, expected_definition_id=None)`读取发布的不可变
