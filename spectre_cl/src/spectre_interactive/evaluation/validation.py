@@ -1,6 +1,7 @@
 """Validate a complete service request or prepare a low-level evaluation."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 
 from ..core.definition import CircuitDefinition, STENCIL_OFFSETS
 from ..core.request import EvaluationRequest, PhysicalProbes
@@ -41,7 +42,8 @@ def complete_states(definition, states):
         yield state
 
 
-def prepare_batch(definition: CircuitDefinition, states, metrics, parameters, method) -> list[EvaluationRequest]:
+def prepare_batch(definition: CircuitDefinition, states, metrics, parameters, method, *,
+                  probe_bounds=None) -> list[EvaluationRequest]:
     """Resolve omitted low-level values and check every stencil before startup."""
     specs = {p.name: p for p in definition.parameters}
     if method not in ('native_chain', 'finite_difference'):
@@ -55,10 +57,23 @@ def prepare_batch(definition: CircuitDefinition, states, metrics, parameters, me
     for name in parameters:
         if specs[name].difference is None:
             raise ValueError('No derivative policy configured: '+name)
-    return [_prepare_state(specs, state, metrics, parameters, method, fallback, selected) for state in states]
+    # A caller may restrict the stencil to a design subdomain, without changing
+    # the published physical limits or the performance-only contract.
+    bounds = {}
+    if probe_bounds is not None and (method == 'finite_difference' or fallback) and parameters:
+        if not isinstance(probe_bounds, Mapping) or set(probe_bounds) - specs.keys():
+            raise ValueError('Expected known physical parameter names in probe bounds')
+        for name, limits in probe_bounds.items():
+            if not isinstance(limits, (list, tuple)) or len(limits) != 2:
+                raise ValueError('Expected two probe bounds for '+name)
+            low, high = map(specs[name].check, limits)
+            if low > high:
+                raise ValueError('Reversed probe bounds for '+name)
+            bounds[name] = low, high
+    return [_prepare_state(specs, state, metrics, parameters, method, fallback, selected, bounds) for state in states]
 
 
-def _prepare_state(specs, state, metrics, parameters, method, fallback, selected):
+def _prepare_state(specs, state, metrics, parameters, method, fallback, selected, bounds):
     if not isinstance(state, Mapping) or set(state)-specs.keys():
         raise ValueError('State must map known physical parameters to numbers')
     center = {name: spec.check(state.get(name, spec.default)) for name, spec in specs.items()}
@@ -66,6 +81,10 @@ def _prepare_state(specs, state, metrics, parameters, method, fallback, selected
     if method == 'finite_difference' or fallback:
         for name in parameters:
             spec = specs[name]
+            if name in bounds:
+                # The submitted point can lie in a window excluding the catalog default.
+                low, high = bounds[name]
+                spec = replace(spec, default=center[name], lower=low, upper=high)
             step, scheme, values = spec.stencil(center[name])
             steps[name], schemes[name] = step, scheme
             for offset, value in zip(STENCIL_OFFSETS[scheme], values):

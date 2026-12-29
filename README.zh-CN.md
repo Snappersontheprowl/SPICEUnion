@@ -58,7 +58,7 @@ Python Spectre 从 `spectre_interactive` 导入 `read_circuit_definition` 和 `o
 - **Python Spectre 组件**：`spectre_cl/src/spectre_interactive/` 维护独立的 Python
   执行器、常驻进程池、PSF reader、指标原语与 profile 加载，保持现有下游契约。
 
-  同一包提供 [Ngspice 批处理](spectre_cl/src/spectre_interactive/README.md#ngspice-批处理)，支持独立网表、标量测量及实数扫描表。
+  同一包提供 [Ngspice 批处理](spectre_cl/src/spectre_interactive/README.md#ngspice-批处理)，支持独立网表、标量测量及实数扫描表。声明了独立差分能力的配方可在并发上限内求导，同一参数的两个扰动点供多项指标共用。
 
 ## 快速开始
 

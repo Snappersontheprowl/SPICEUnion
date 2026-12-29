@@ -16,7 +16,8 @@ from .core.definition import (
 from .core.request import EvaluationRequest
 from .core.result import JacobianResult, validate_result
 from .core.values import digest, finite_real
-from .evaluation.provider import CircuitProvider
+from .evaluation.provider import CircuitProvider, isolated_probes
+from .resources import validate_workers
 from .evaluation.validation import prepare_batch
 from .sensitivity.evaluator import SensitivityEvaluator
 
@@ -30,11 +31,12 @@ __all__ = [
 class CircuitEvaluator:
     """Lazy provider lifecycle; a whole request owns update/solve/read/restore."""
 
-    def __init__(self, definition: CircuitDefinition, provider_factory, *, plan_request=None):
+    def __init__(self, definition: CircuitDefinition, provider_factory, *, plan_request=None, probe_workers=None):
         if not isinstance(definition, CircuitDefinition) or not callable(provider_factory):
             raise TypeError('CircuitDefinition and provider factory are required')
         if plan_request is not None and not callable(plan_request):
             raise TypeError('plan_request must be callable')
+        self._probe_workers = None if probe_workers is None else validate_workers(probe_workers)
         self._definition = definition
         self._factory = provider_factory
         self._plan_request = plan_request
@@ -60,6 +62,8 @@ class CircuitEvaluator:
             for method in ('validate_state', 'performance', 'native', 'restore', 'snapshot', 'close'):
                 if not callable(getattr(self._provider, method, None)):
                     raise TypeError('Provider missing method: '+method)
+            if self._probe_workers is not None and not callable(getattr(self._provider, 'performance_probe', None)):
+                raise TypeError('Isolated probes require performance_probe')
             self._stats['provider_starts'] += 1
             self._phase = 'ready'
         except BaseException:
@@ -96,15 +100,18 @@ class CircuitEvaluator:
         groups = 0
         raw_state = None
 
+        def checked(values, rows):
+            if not isinstance(values, Mapping) or set(rows)-values.keys():
+                raise ValueError('Performance provider omitted requested metrics')
+            return {m: None if values[m] is None else finite_real(values[m], m) for m in rows}
+
         def performance(state, rows=metrics):
             nonlocal groups, raw_state
             values = self._provider.performance(dict(state))
             groups += 1
             self._stats['solver_groups'] += 1
             raw_state = dict(state)
-            if not isinstance(values, Mapping) or set(rows)-values.keys():
-                raise ValueError('Performance provider omitted requested metrics')
-            return {m: None if values[m] is None else finite_real(values[m], m) for m in rows}
+            return checked(values, rows)
 
         def native(state, columns, rows):
             nonlocal groups, raw_state
@@ -115,7 +122,9 @@ class CircuitEvaluator:
             return result
 
         try:
-            probe_performance = None
+            probe_batch = probe_performance = None
+            isolated = self._probe_workers is not None and request.method == 'finite_difference'
+            center_plan, probes = None, {}
             if self._plan_request is not None:
                 select = getattr(self._provider, 'select_plan', None)
                 if not callable(select):
@@ -123,15 +132,30 @@ class CircuitEvaluator:
                 center_plan, probes = plan
                 select(center_plan)
 
-                if probes:
+                if probes and not isolated:
                     def probe_performance(key, state):
                         rows, probe_plan = probes[key]
                         select(probe_plan)
                         return performance(state, rows)
 
+            if isolated:
+                # Independent batches keep the center's raw result intact. No
+                # worker calls select_plan or mutates the serial solver session.
+                def solve(key):
+                    rows, probe_plan = probes.get(key, (metrics, center_plan))
+                    values = self._provider.performance_probe(key, request.probes[key], probe_plan)
+                    return checked(values, rows)
+
+                def probe_batch(keys):
+                    nonlocal groups
+                    responses = isolated_probes(solve, keys, self._probe_workers)
+                    groups += len(responses)
+                    self._stats['solver_groups'] += len(responses)
+                    return responses
+
             if parameters:
                 result = SensitivityEvaluator(performance, native).evaluate_prepared(
-                    request, probe_performance=probe_performance)
+                    request, probe_performance=probe_performance, probe_batch=probe_batch)
             else:
                 result = JacobianResult(performance(center), {m: {} for m in metrics},
                                         {m: {} for m in metrics}, 'performance')
@@ -185,13 +209,13 @@ class CircuitEvaluator:
                 probes[key] = rows, self._plan_request(probe, ())
         return center, probes
 
-    def evaluate(self, state=None, *, metrics=None, parameters=(), method='native_chain'):
+    def evaluate(self, state=None, *, metrics=None, parameters=(), method='native_chain', probe_bounds=None):
         """Empty parameters requests values only; derivatives use configured steps."""
         return self.evaluate_many([{} if state is None else state], metrics=metrics,
-                                  parameters=parameters, method=method)[0]
+                                  parameters=parameters, method=method, probe_bounds=probe_bounds)[0]
 
     def evaluate_many(self, states, *, metrics=None, parameters=(), method='native_chain',
-                      operating_point_devices=()):
+                      operating_point_devices=(), probe_bounds=None):
         """Ordered sequential batch, no hidden concurrency or retry after failure."""
         if isinstance(states, (str, Mapping)):
             raise ValueError('Batch must be a sequence of states')
@@ -200,7 +224,8 @@ class CircuitEvaluator:
         with self._lock:
             if self._phase in ('closed', 'failed'):
                 raise RuntimeError('Evaluator is '+self._phase+'; create a new owner explicitly')
-            requests = prepare_batch(self.definition, states, metrics, parameters, method)
+            requests = prepare_batch(self.definition, states, metrics, parameters, method,
+                                     probe_bounds=probe_bounds)
             # Compile all plans before allocating any solver in the batch.
             plans = [self._compile(req, operating_point_devices) for req in requests]
             return [self._evaluate(req, operating_point_devices, plan)

@@ -54,15 +54,21 @@ def prepare_directions(state, directions, metrics, method, steps, fallback, sche
     )
 
 
-def fill_missing(request, performance, result, provenance, reasons, *, probe_performance=None):
+def fill_missing(request, performance, result, provenance, reasons, *, probe_performance=None, probe_batch=None):
     """Use each prepared probe at most once, across all requested metrics."""
     directions, metrics = request.directions, request.metrics
     method, fallback = request.method, request.fallback
     steps, schemes, probes = request.steps, request.schemes, request.probes
     # One full-state stencil per needed coordinate serves every missing metric.
     needed = {n for m in metrics for n, status in result.status[m].items() if status != "complete"}
-    responses = {key: (probe_performance(key, probe) if probe_performance else performance(probe))
-                 for key, probe in probes.items() if key[0] in needed}
+    keys = tuple(key for key in probes if key[0] in needed)
+    if probe_batch and keys:
+        responses = probe_batch(keys)
+        if tuple(responses) != keys:
+            raise ValueError('Difference probes do not match the prepared stencil')
+    else:
+        responses = {key: (probe_performance(key, probes[key]) if probe_performance else performance(probes[key]))
+                     for key in keys}
     for row in responses.values():
         for m in metrics:
             if row.get(m) is not None:

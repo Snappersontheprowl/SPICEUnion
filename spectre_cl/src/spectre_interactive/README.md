@@ -77,7 +77,8 @@ print(result.scalars["half"], result.directory, runner.version)
 - `inputs` 映射批次内路径到本机源文件，保留相对层次。可通过 `model_dirs` 以同样方式指定模型目录。数值参数写入批次根的 `parameters.inc`，可用 `parameter_file` 改名。示例网表从 `tb/` 引用 `../parameters.inc` 和 `../parts/rc.inc`。
 - `scalars` 读取日志中的具名数值。实数表由测试台设置 `wr_singlescale` 和 `wr_vecnames` 后以 `wrdata` 输出到入口网表所在目录。复数请显式拆成实部与虚部，或幅度与相位。控制块末尾加 `quit`，避免重复执行。
 - 每批保留 `batch.json`、`ngspice.log`、输入和结果。超时抛出 `TimeoutError`。非零退出、分析错误、缺失或重复读数、非法表头和非有限值抛出 `NgspiceError`。电路配方负责核对扫描范围、采样点与物理单位。
-- 当前只提供独立批处理。固定电路由 `open_circuit` 选择已发布配方。后续配方可在 `CircuitProvider.performance` 中调用本入口，不需要启动 Spectre 会话或读取 PSF。
+- 固定电路通过 `open_circuit` 加载已发布配方。若支持 `finite_difference`，可以请求性能和导数。每个独立参数使用两次扰动，所有指标共用一次中心求解。按行选列时，只计算所需列的并集。选择少量指标不会自动裁剪网表里的分析。
+- 只有显式设置 `CircuitEvaluator(..., probe_workers=max_workers)` 的配方会并发执行独立探针。提供方应实现线程安全的 `performance_probe(key, state, plan)`，其中 `key` 为参数名与有符号步数，`plan` 为该探针的测量计划。每个探针独立读写运行目录，保留中心的原始结果和诊断。出错时停止分配新任务，等已启动的探针退出再关闭提供方。此调度仅用于显式差分，常驻会话与原生求导保留原执行顺序。
 
 [完整 RC 示例与测试](../../test/test_ngspice_batch.py)包含两组阻值、并发、恢复、超时和异常读数。在主仓根运行以下命令可启用真实 Ngspice 测试。
 
@@ -154,6 +155,7 @@ with CircuitEvaluator(definition, provider_factory) as evaluator:
 - 请求省略的参数回配置默认值，不继承上一状态。未知名称、布尔/非有限数、非法边界和重复轴拒收。
   参数须有`difference`策略才能请求其导数；配置`fallback="finite_difference"`才启用原生缺项托底。
   各物理差分探针只存偏移后的坐标值，校验和求解时再组装完整状态。每次调用不再传步长；`h=max(absolute_step, abs(x)*relative_step)`，不自动缩步或裁剪。
+- `evaluate` 与 `evaluate_many` 可通过 `probe_bounds={"width": (low, high)}` 进一步限制差分扰动范围。上下限按物理单位给出，须在已发布的参数域内，限于当前请求。若中心超出指定区间或容不下差分点，预检失败。共用、缩放或非线性自由变量须先映射到物理坐标。
 - `scheme="auto"`按配置边界依次尝试中心、二阶前向、二阶后向；动态模型域由提供方检查，
   不从一次失败猜测另一个方向。启用差分/托底时，所有候选探针预检通过后才开始中心求解。
 - 提供方工厂接收首次完整暴露状态，返回`CircuitProvider`协议对象：`validate_state`无副作用地检查

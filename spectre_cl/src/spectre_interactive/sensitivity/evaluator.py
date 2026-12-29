@@ -26,7 +26,7 @@ class SensitivityEvaluator:
         request = prepare_directions(state, directions, metrics, method, steps, fallback, schemes)
         return self.evaluate_prepared(request)
 
-    def evaluate_prepared(self, request: EvaluationRequest, *, probe_performance=None) -> JacobianResult:
+    def evaluate_prepared(self, request: EvaluationRequest, *, probe_performance=None, probe_batch=None) -> JacobianResult:
         """Execute the exact states checked during preflight, including one-sided probes."""
         start = time.perf_counter()
         state, directions, metrics = request.center, request.directions, request.metrics
@@ -62,7 +62,8 @@ class SensitivityEvaluator:
         reasons = {m: {n: result.status[m][n] for n in axes[m] if result.status[m][n] != "complete"}
                    for m in metrics} if fallback else {}
         if request.probes:
-            fill_missing(request, self.performance, result, provenance, reasons, probe_performance=probe_performance)
+            fill_missing(request, self.performance, result, provenance, reasons,
+                         probe_performance=probe_performance, probe_batch=probe_batch)
         result.metadata['provenance'] = provenance
         result.metadata.update(seconds=time.perf_counter()-start, directions=directions,
                                derivative_definition="dy/dcoordinate; SI state; no response normalization")

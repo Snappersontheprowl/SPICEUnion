@@ -18,7 +18,9 @@
 
 ### 独立 Ngspice 网表
 
-`service.py` 按配置加载材料配方，`CircuitEvaluator` 通过 `CircuitProvider` 请求性能或导数。这两层不要求 Spectre 会话。常驻进程、交互命令和 PSF 读取由具体配方选用。独立 [Ngspice 批处理](../../../spectre_cl/src/spectre_interactive/README.md#ngspice-批处理)复用资源限制，按状态隔离运行并读取标量和实数表。正式基准与求导能力仍由配方单独发布。
+`service.py` 按配置加载材料配方，`CircuitEvaluator` 通过 `CircuitProvider` 请求性能或导数。这两层不要求 Spectre 会话。常驻进程、交互命令和 PSF 读取由具体配方选用。独立 [Ngspice 批处理](../../../spectre_cl/src/spectre_interactive/README.md#ngspice-批处理)复用资源限制，按状态隔离运行并读取标量和实数表。正式基准与求导能力由配方单独发布。
+
+配方可为显式差分选择独立探针。中心成功后，执行层按所需物理列的并集调度，在 `max_workers` 和全机进程限制内并行求解，按原顺序收集结果。同列的多个输出共用一对扰动。只有中心和两次扰动都可用的单元才有导数。纯性能请求仅运行中心。`probe_bounds` 可把差分范围收紧到任务允许的物理坐标区间，选择模板和拒绝越界均在调用仿真器之前完成。
 
 ## 2. 正式交互
 

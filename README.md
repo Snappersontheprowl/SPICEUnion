@@ -131,6 +131,8 @@ ParameterState batch
   persistent Spectre sessions, PSF readers and sensitivity calculations.
 - [NgspiceBatch](spectre_cl/src/spectre_interactive/README.md#ngspice-批处理) runs standalone
   Ngspice decks in isolated directories and reads measurements and real-valued tables.
+  Recipes can opt into bounded parallel finite differences, sharing each pair of probes
+  across all requested metrics.
 - The optional private `external/` submodule provides circuit recipes and metrics.
 - Use `open_circuit` for published circuits and `InteractiveSession` for standalone deck experiments.
 

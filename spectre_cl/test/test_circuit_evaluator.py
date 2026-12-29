@@ -371,6 +371,86 @@ class CircuitEvaluatorTest(unittest.TestCase):
                 self.assertAlmostEqual(result.jacobian['f']['x'], 2*value)
             self.assertEqual(len(self.providers), 1)
 
+    def test_probe_subdomain_can_exclude_default_but_never_widen_physical_limits(self):
+        with CircuitEvaluator(definition(), self.factory) as evaluator:
+            request = dict(method='finite_difference', parameters=('x',))
+            for bounds in ({'absent': (1, 2)}, {'x': (0, 3)}, {'x': (3, 2)}, {'x': (3,)},
+                           {'x': (3, 3.0015)}):
+                with self.assertRaises(ValueError):
+                    evaluator.evaluate({'x': 3.}, probe_bounds=bounds, **request)
+            with self.assertRaises(ValueError):
+                evaluator.evaluate_many([{'x': 3.}, {'x': 2.}], probe_bounds={'x': (3., 4.)}, **request)
+            self.assertFalse(self.providers)
+            result = evaluator.evaluate({'x': 3.}, probe_bounds={'x': (3., 4.)}, **request)
+            self.assertEqual(result.metadata['schemes'], {'x': 'forward'})
+            self.assertAlmostEqual(result.jacobian['f']['x'], 6.)
+            again = evaluator.evaluate({'x': 3.}, **request)
+            self.assertEqual(again.metadata['schemes'], {'x': 'central'})
+            self.assertEqual(evaluator.definition.parameters[0].default, 2.)
+
+    def test_isolated_stencils_overlap_and_keep_center_plan_and_order(self):
+        barrier = threading.Barrier(2, timeout=5)
+        plans, probes = [], {}
+
+        def probe(key, state, rows):
+            probes[key] = rows
+            barrier.wait()
+            values = {'f': state['x']**2+state['z'], 'g': 3*state['x']+2*state['z']}
+            return {m: values[m] for m in rows}
+
+        def factory(state):
+            provider = self.factory(state)
+            provider.select_plan = plans.append
+            provider.performance_probe = probe
+            return provider
+
+        with CircuitEvaluator(definition(), factory, probe_workers=2,
+                              plan_request=lambda request, _: request.metrics) as evaluator:
+            result = evaluator.evaluate(parameters={'f': ('x', 'z'), 'g': ('z',)}, method='finite_difference')
+            self.assertEqual(plans, [('f', 'g')])
+            self.assertEqual(probes, {('x', -1): ('f',), ('x', 1): ('f',),
+                                      ('z', -1): ('f', 'g'), ('z', 1): ('f', 'g')})
+            self.assertEqual([(p['direction'], p['sign']) for p in result.metadata['stencil_responses']],
+                             [('x', -1), ('x', 1), ('z', -1), ('z', 1)])
+            self.assertEqual(result.metadata['raw_result_state'], result.metadata['state'])
+            self.assertAlmostEqual(result.jacobian['g']['z'], 2.)
+            self.assertAlmostEqual(result.jacobian['f']['x'], 4.)
+            self.assertEqual(evaluator.get_stats_snapshot()['solver_groups'], 5)
+            self.assertEqual(len(self.providers[0].calls), 1)
+
+    def test_isolated_probe_failure_drains_workers_before_close(self):
+        barrier = threading.Barrier(2, timeout=5)
+        exited = threading.Event()
+
+        def probe(key, state, plan):
+            barrier.wait()
+            if key[1] < 0:
+                raise RuntimeError('probe failed')
+            time.sleep(.02)
+            exited.set()
+            return {'f': 0., 'g': 0.}
+
+        def factory(state):
+            provider = self.factory(state)
+            provider.performance_probe = probe
+            return provider
+
+        with CircuitEvaluator(definition(), factory, probe_workers=2) as evaluator:
+            with self.assertRaisesRegex(RuntimeError, 'probe failed'):
+                evaluator.evaluate(parameters=('x',), method='finite_difference')
+            self.assertTrue(exited.is_set())
+            self.assertTrue(self.providers[0].closed)
+            self.assertEqual(evaluator.get_stats_snapshot()['phase'], 'failed')
+
+    def test_isolated_probes_require_explicit_worker_limit_and_provider(self):
+        for count in (0, 41, True):
+            with self.assertRaises(ValueError):
+                CircuitEvaluator(definition(), self.factory, probe_workers=count)
+        with CircuitEvaluator(definition(), self.factory, probe_workers=1) as evaluator:
+            with self.assertRaisesRegex(TypeError, 'performance_probe'):
+                evaluator.evaluate(parameters=('x',), method='finite_difference')
+        self.assertTrue(self.providers[0].closed)
+
 
 if __name__ == '__main__':
     unittest.main()
