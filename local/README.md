@@ -6,6 +6,13 @@
 - 本目录不存放正式源码、可复用测试 fixture、项目开发文档或需要跨机器共享的配置。
 - 已废弃的项目资产统一进入根 `old/`，本目录的 `archive/` 只保存迁移备份，二者不混用。
 
+## SPICE 仿真器
+
+多项目共用的安装放在工作区之外，例如 `~/spice_simulators/<仿真器>/<版本>/bin/`。
+用 `SPICEUNION_NGSPICE` 和 `SPICEUNION_SPECTRE` 选择可执行文件，具体规则见[工具链探测](../doc/usage/README.md)。
+本机可在已有终端执行 `source ~/spice_simulators/env.sh`，再运行 `~/spice_simulators/check`。
+这些用户级文件随本机安装维护，其他环境可直接指定自己的程序路径。
+
 ## 本级模块职责
 
 - `external/`：存放本机外部依赖源码、构建目录或安装产物，例如用于验证的 `henjo/libpsf` 本地构建结果。

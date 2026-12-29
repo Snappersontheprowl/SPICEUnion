@@ -20,10 +20,12 @@ from .runtime import commands, process as child
 class InteractiveSession:
     """Run an immutable deck repeatedly; circuit policy and parsing stay outside."""
 
-    def __init__(self, netlist, output, *, timeout=90., executable="spectre", warning_policy="error"):
+    def __init__(self, netlist, output, *, timeout=90., executable=None, warning_policy="error"):
         self.netlist, self.output = Path(netlist).resolve(), Path(output).absolute()
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("Session timeout must be finite and positive")
+        if executable is None:
+            executable = os.environ.get("SPICEUNION_SPECTRE") or "spectre"
         self.timeout, self.executable = timeout, executable
         if warning_policy not in ('error', 'record'):
             raise ValueError('warning_policy must be error or record')

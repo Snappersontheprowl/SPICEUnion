@@ -27,6 +27,14 @@ for line in sys.stdin:
 
 
 class InteractiveSessionTest(unittest.TestCase):
+    def test_executable_precedence(self):
+        with mock.patch.dict("os.environ", {"SPICEUNION_SPECTRE": "/opt/tools/spectre"}):
+            self.assertEqual(InteractiveSession("in", "out").executable, "/opt/tools/spectre")
+            session = InteractiveSession("in", "out", executable="custom-spectre")
+            self.assertEqual(session.executable, "custom-spectre")
+        with mock.patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(InteractiveSession("in", "out").executable, "spectre")
+
     def fake_process(self, fail=False, program=FAKE):
         real_popen = subprocess.Popen
 

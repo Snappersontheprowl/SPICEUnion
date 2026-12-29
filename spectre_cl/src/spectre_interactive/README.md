@@ -99,6 +99,9 @@ SPICEUNION_NGSPICE=/path/to/ngspice python -m unittest discover -s spectre_cl/te
 
 ## 常驻会话
 
+启动程序按 `executable=`、环境变量 `SPICEUNION_SPECTRE`、`PATH` 中的 `spectre` 依次选择。
+设定环境变量时请指向厂商的 `bin/spectre` 入口。显式传入的启动脚本自行选择版本。
+
 `InteractiveSession(netlist, output, timeout=90)` 是可选低层入口：使用上下文管理器启动一次，
 `run(parameters, attributes=..., analyses=None)` 更新参数并执行已有分析，
 `set_parameters(...)` 仅恢复输入。
