@@ -4,9 +4,7 @@
 
 ## AnalogGym 接入 · Python / Ngspice
 
-阶段编号与 [材料仓计划](external/TODO) 共用。基于 [Ngspice 批处理](spectre_cl/src/spectre_interactive/README.md#ngspice-批处理)沿用现有性能与 Jacobian 请求语义。保留 Spectre 常驻路径和 C++ 内置任务。
-
-- [ ] **S5 跨仓验收**　经下游正式入口提交完整状态，分别验收纯性能、全量和单列求导，核对名称、单位、来源、质量和定义指纹。记录冷启动、连续调用及实际进程数。私有提交在远程可用后再更新主仓指针。
+- [ ] **分支发布**　获准发布后，先确认私有远程包含验收过的材料提交，再更新主仓 `external` 指针。核对下游引用与两个固定版本，推送前运行材料边界检查。后续电路复用见 [external/TODO](external/TODO)。
 
 ## 暂缓
 
