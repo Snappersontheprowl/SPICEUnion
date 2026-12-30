@@ -2,16 +2,9 @@
 
 主仓跟踪仿真基础设施与跨仓发布。电路、网表和评估方案见 [external/TODO](external/TODO)。
 
-## OpenYield · 电路编译与下游接入
-
-主仓维护执行、资源与结果读取，[材料仓 TODO](external/TODO) 维护编译器、测试台和验收细节，`yield_opt` 负责采样、良率估计与优化。
-
-- [ ] **P1 · C4 测试台与阵列扩展、C5 器件工艺映射**　材料仓先验证生成与测量，再按需发布基准。按实际复用需求提取公共能力。
-- [ ] **P2 · C6 等效模型**　以完整晶体管电路作对照，记录误差、成本和可用范围。
-
 ## 暂缓
 
-- **C7 模拟电路编译试点**　待 SRAM 复用收益明确后，选一个现有电路对照，保留固定网表与 Spectre interactive 路径。
+- **OpenYield** · 恢复时在 SPICEUnion、`external` 和 `yield_opt` 切回 `feature/openyield`，核对同名分支的材料指针。在[材料仓 TODO](external/TODO) 从 C4 测试台与阵列继续。C5～C7 按验证结果和复用需求安排。
 - Python 包整体合并与[跨语言工作流契约](doc/develop_doc/20_专题记录/09_统一工作流契约.md)暂缓。
 - [Python 公开发行](doc/develop_doc/20_专题记录/05_Python一键安装与发布设计.md)与真实 EDA 私有 CI。
 - C++ 新仿真后端与结果格式按实际需求启动，见[开发路线图](doc/develop_doc/00_项目总览/03_开发路线图.md)。
