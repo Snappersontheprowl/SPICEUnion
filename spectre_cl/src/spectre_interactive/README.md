@@ -27,6 +27,8 @@ print(result.measurements[0]["HALF"])
 
 示例中的输入由调用方提供，需包含名为 `HALF` 的瞬态测量。可执行文件按显式路径、`SPICEUNION_XYCE`、PATH 的 `Xyce` 依次选择。每次使用全新输出目录，Xyce 直接读取原网表和相对引用。保留 `batch.json`、`xyce.log` 和以 `result` 命名的原始文件。每个求解进程采用单线程环境，超时终止该进程组。
 
+`batch.json` 的 `solve_seconds` 包含启动、求解和日志检查，`read_seconds` 记录输出校验与原始结果读取。两项相加为 `elapsed_seconds`，电路网表生成和指标计算由调用方单独计时。
+
 - `measurements=N` 要求连续的 `.mt0` 至 `.mt<N-1>`，每个文件是一组测量。必需字段缺失或失败时报错，其余显式 `FAILED` 保留为 `None`。
 - `sweeps=N` 要求带 Index 的 `.prn` 恰好有 N 段。通过 `result.sweeps[i].columns`、`.rows` 获取列名和数据。点序中断、非有限值或文件截断时报错，具体扫描范围和工况由电路层校验。
 

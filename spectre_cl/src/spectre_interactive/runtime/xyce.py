@@ -66,8 +66,10 @@ class XyceBatch:
                     sweeps=sweeps, required=required, status='failed')
         output.mkdir(parents=True, exist_ok=False)
         started = time.monotonic()
+        read_started = None
         try:
             self._solve(output, command, info, cancellation)
+            read_started = time.monotonic()
             check_cancelled(cancellation)
             files = {p.name for p in output.glob('result.mt*')}
             if files != {f'result.mt{i}' for i in range(measurements)}:
@@ -85,7 +87,10 @@ class XyceBatch:
             info['error'] = f'{type(error).__name__}: {error}'
             raise
         finally:
-            info['elapsed_seconds'] = time.monotonic() - started
+            finished = time.monotonic()
+            info['solve_seconds'] = (read_started if read_started is not None else finished) - started
+            info['read_seconds'] = finished - read_started if read_started is not None else 0.
+            info['elapsed_seconds'] = finished - started
             (output/'batch.json').write_text(json.dumps(info, indent=2)+'\n')
 
     def _solve(self, output, command, info, cancellation):

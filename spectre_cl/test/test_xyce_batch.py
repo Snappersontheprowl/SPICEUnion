@@ -75,6 +75,9 @@ echo 'VOLTS = 0.5' > result.mt0
             meta = json.loads((result.output/'batch.json').read_text())
             self.assertEqual((meta['status'], meta['returncode']), ('completed', 0))
             self.assertEqual(meta['executable_sha256'], solver.sha256)
+            self.assertGreater(meta['solve_seconds'], 0)
+            self.assertGreaterEqual(meta['read_seconds'], 0)
+            self.assertAlmostEqual(meta['solve_seconds'] + meta['read_seconds'], meta['elapsed_seconds'])
         with self.assertRaises(FileExistsError):
             solver.run(self.deck, self.root/'a', measurements=1)
 
