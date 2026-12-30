@@ -7,6 +7,20 @@ from ..core.request import EvaluationRequest, PhysicalProbes
 from ..core.values import parameter_axes
 
 
+def batch_ids(sample_ids, count):
+    """Use positional IDs by default. Repeating an input is valid, repeating its ID is not."""
+    if sample_ids is None:
+        return tuple(range(count))
+    if not isinstance(sample_ids, (list, tuple)) or len(sample_ids) != count:
+        raise ValueError('Provide one sample ID per state')
+    ids = tuple(sample_ids)
+    if any(type(k) is not int and not (isinstance(k, str) and k.strip()) for k in ids):
+        raise ValueError('Sample IDs must be integers or nonempty strings')
+    if len(set(ids)) != count:
+        raise ValueError('Duplicate sample ID')
+    return ids
+
+
 def validate_service_request(*, sensitivity, parameters, method,
                              operating_point_devices, enabled, default_method):
     """Enforce the public service contract before dispatch to a provider."""

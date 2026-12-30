@@ -1,15 +1,19 @@
 """Xyce file contracts and isolated solver calls without proprietary materials."""
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import CancelledError, ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from threading import Event
+import time
 import unittest
 from unittest.mock import patch
 
 from spectre_interactive.results.xyce import read_measurements, read_sweeps
+from spectre_interactive.resources import ProcessSlot, ResourceLimitError
+from spectre_interactive.runtime.batch import run_shards
 from spectre_interactive.runtime.xyce import XyceBatch
 
 
@@ -90,6 +94,50 @@ echo 'VOLTS = 0.5' > result.mt0
         self.deck.write_text('test')
         with self.assertRaises(ValueError):
             solver.run(self.deck, self.root/'missing', measurements=2)
+
+    def test_shard_limits_order_and_release(self):
+        def run(i, start, stop, event):
+            return list(range(start, stop))
+
+        with patch('spectre_interactive.resources.tempfile.gettempdir', return_value=str(self.root)), \
+                patch('spectre_interactive.resources.MAX_SPECTRE_PROCESSES', 2):
+            slot = ProcessSlot()
+            slot.acquire()
+            try:
+                with self.assertRaises(ValueError):
+                    run_shards(1, 3, run, Event())
+                with self.assertRaises(ResourceLimitError):
+                    run_shards(5, 2, self.fail, Event())
+                self.assertEqual(run_shards(1, 2, run, Event()), [[0]])
+            finally:
+                slot.release()
+            self.assertEqual(run_shards(5, 2, run, Event()), [[0, 1], [2, 3, 4]])
+
+    def test_failed_shard_terminates_running_peer(self):
+        self.deck.write_text('stop')
+        solver = XyceBatch(self.binary, timeout=10)
+        out = self.root/'cancelled'
+        def solve(i, start, stop, event):
+            if i == 0:
+                return solver.run(self.deck, out, measurements=1, cancellation=event)
+            deadline = time.monotonic()+4
+            while time.monotonic() < deadline:
+                if (out/'xyce.log').exists() and 'stopping' in (out/'xyce.log').read_text():
+                    raise ValueError('failed peer')
+                time.sleep(.01)
+            self.fail('fixture never started')
+
+        with self.assertRaisesRegex(ValueError, 'failed peer'):
+            run_shards(2, 2, solve, Event())
+        record = json.loads((out/'batch.json').read_text())
+        self.assertEqual(record['status'], 'cancelled')
+        self.assertLess(record['returncode'], 0)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(record['pid'], 0)
+        signal = Event()
+        signal.set()
+        with self.assertRaises(CancelledError):
+            run_shards(2, 2, self.fail, signal)
 
     @unittest.skipUnless(os.environ.get('SPICEUNION_XYCE') or shutil.which('Xyce'), 'Xyce not installed')
     def test_real_relative_include_and_transient(self):

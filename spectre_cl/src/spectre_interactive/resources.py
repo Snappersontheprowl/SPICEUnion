@@ -1,4 +1,4 @@
-"""Machine-local hard limits shared by managed Spectre sessions."""
+"""Machine-local hard limits shared by managed sessions and batch workers."""
 
 import fcntl
 import os
@@ -16,7 +16,7 @@ class ResourceLimitError(RuntimeError):
 
 def validate_workers(count):
     if type(count) is not int or not 1 <= count <= MAX_SPECTRE_PROCESSES:
-        raise ValueError(f'Spectre workers must be between 1 and {MAX_SPECTRE_PROCESSES}')
+        raise ValueError(f'Simulator workers must be between 1 and {MAX_SPECTRE_PROCESSES}')
     return count
 
 
@@ -40,7 +40,7 @@ class ProcessSlot:
                 continue
             self.stream = stream
             return
-        raise ResourceLimitError(f'Spectre hard process limit exceeded: {MAX_SPECTRE_PROCESSES}')
+        raise ResourceLimitError(f'Simulator hard process limit exceeded: {MAX_SPECTRE_PROCESSES}')
 
     def release(self):
         if self.stream is not None:

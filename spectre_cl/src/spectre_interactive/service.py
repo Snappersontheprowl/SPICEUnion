@@ -29,7 +29,7 @@ class CircuitService:
         )[0]
 
     def evaluate_many(self, states, *, sensitivity, metrics=None, parameters=(), method=None,
-                      operating_point_devices=()):
+                      operating_point_devices=(), sample_ids=None):
         """Preflight the complete batch, then solve and read each state in order."""
         method = validate_service_request(
             sensitivity=sensitivity, parameters=parameters,
@@ -38,7 +38,7 @@ class CircuitService:
         )
         return self.evaluator.evaluate_many(
             complete_states(self.definition, states), metrics=metrics, parameters=parameters,
-            method=method, operating_point_devices=tuple(operating_point_devices),
+            method=method, operating_point_devices=tuple(operating_point_devices), sample_ids=sample_ids,
         )
 
     def get_stats_snapshot(self):

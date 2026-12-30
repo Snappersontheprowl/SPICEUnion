@@ -32,6 +32,12 @@ print(result.measurements[0]["HALF"])
 
 完整自包含网表和异常测试见 [test_xyce_batch.py](../../test/test_xyce_batch.py)。
 
+### 批量请求与资源
+
+`CircuitService.evaluate_many(states, sensitivity=False, sample_ids=ids)` 在启动求解前校验整批输入。可选的 ID 为整数或非空字符串，必须唯一且数量与状态一致。按输入顺序读取返回列表，`result.metadata["sample_id"]` 保留原 ID。相同物理状态可对应不同 ID。
+
+支持批量求解的配方通过 [run_shards](runtime/batch.py) 将同一设计点的状态表连续切成最多 `min(max_workers, 行数)` 片。每个分片一次使用一个进程名额，编译和仿真串行。受管分片与常驻 Spectre 共用每用户 40 个名额，整批无法取得所需名额时立即抛出 `ResourceLimitError`。任一分片失败或调用中断时通知其余分片终止，回收进程组后释放名额。直接调用单个 `XyceBatch.run` 只负责一次执行，资源预留在批量调度层完成。
+
 ## 无仿真电路定义
 
 `service.read_circuit_definition(configuration, expected_definition_id=None)`读取发布的不可变

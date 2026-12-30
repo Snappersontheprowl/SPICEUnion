@@ -17,7 +17,7 @@ from .core.request import EvaluationRequest
 from .core.result import JacobianResult, validate_result
 from .core.values import digest, finite_real
 from .evaluation.provider import CircuitProvider
-from .evaluation.validation import prepare_batch
+from .evaluation.validation import batch_ids, prepare_batch
 from .sensitivity.evaluator import SensitivityEvaluator
 
 # Public construction surface used by circuit recipes.
@@ -191,7 +191,7 @@ class CircuitEvaluator:
                                   parameters=parameters, method=method)[0]
 
     def evaluate_many(self, states, *, metrics=None, parameters=(), method='native_chain',
-                      operating_point_devices=()):
+                      operating_point_devices=(), sample_ids=None):
         """Ordered sequential batch, no hidden concurrency or retry after failure."""
         if isinstance(states, (str, Mapping)):
             raise ValueError('Batch must be a sequence of states')
@@ -201,10 +201,15 @@ class CircuitEvaluator:
             if self._phase in ('closed', 'failed'):
                 raise RuntimeError('Evaluator is '+self._phase+'; create a new owner explicitly')
             requests = prepare_batch(self.definition, states, metrics, parameters, method)
+            ids = batch_ids(sample_ids, len(requests)) if sample_ids is not None else None
             # Compile all plans before allocating any solver in the batch.
             plans = [self._compile(req, operating_point_devices) for req in requests]
-            return [self._evaluate(req, operating_point_devices, plan)
-                    for req, plan in zip(requests, plans)]
+            results = [self._evaluate(req, operating_point_devices, plan)
+                       for req, plan in zip(requests, plans)]
+            if ids is not None:
+                for result, key in zip(results, ids):
+                    result.metadata['sample_id'] = key
+            return results
 
     def get_stats_snapshot(self):
         with self._lock:

@@ -38,6 +38,16 @@ class CircuitServiceTests(unittest.TestCase):
             self.service.evaluate({}, sensitivity=False)
         self.provider.performance.assert_not_called()
 
+    def test_batch_ids_are_preflighted_and_preserved(self):
+        rows = [{'w': 1.}, {'w': 1.}]
+        for bad in ([1], ['a', 'a'], [False, 'b'], [3, ' '], 'ab'):
+            with self.assertRaises(ValueError):
+                self.service.evaluate_many(rows, sample_ids=bad, sensitivity=False)
+        self.provider.performance.assert_not_called()
+        results = self.service.evaluate_many(rows, sample_ids=['a', 3], sensitivity=False)
+        self.assertEqual([r.metadata['sample_id'] for r in results], ['a', 3])
+        self.assertEqual(self.provider.performance.call_count, 2)
+
     def test_missing_operating_point_preserves_current_performance(self):
         result = self.service.evaluate({'w': 1.}, sensitivity=False, operating_point_devices=('M0',))
         self.assertEqual(result.values, {'v': 2.})
