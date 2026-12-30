@@ -2,10 +2,6 @@
 
 主仓跟踪仿真基础设施与跨仓发布。电路、网表和评估方案见 [external/TODO](external/TODO)。
 
-## AnalogGym 接入 · Python / Ngspice
-
-- [ ] **分支发布**　获准发布后，先确认私有远程包含验收过的材料提交，再更新主仓 `external` 指针。核对下游引用与两个固定版本，推送前运行材料边界检查。后续电路复用见 [external/TODO](external/TODO)。
-
 ## 暂缓
 
 - Python 包整体合并与[跨语言工作流契约](doc/develop_doc/20_专题记录/09_统一工作流契约.md)暂缓，不作为 Ngspice 接入前提。
