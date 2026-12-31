@@ -14,7 +14,7 @@ from unittest.mock import patch
 from spectre_interactive.results.xyce import read_measurements, read_sweeps
 from spectre_interactive.resources import ProcessSlot, ResourceLimitError
 from spectre_interactive.runtime.batch import run_shards
-from spectre_interactive.runtime.xyce import XyceBatch
+from spectre_interactive.runtime.xyce import XyceBatch, xyce_artifacts
 
 
 class XyceTests(unittest.TestCase):
@@ -30,6 +30,7 @@ if [ "$1" = "-v" ]; then echo "Xyce Release fixture"; exit 0; fi
 case "$(cat "$3")" in
   stop) echo 'stopping'; sleep 20 ;;
   bad) echo 'failed'; exit 11 ;;
+  invalid) echo 'VOLTS = invalid' > result.mt0; exit 0 ;;
   empty) exit 0 ;;
   fail) echo 'Time step too small' ;;
 esac
@@ -81,17 +82,66 @@ echo 'VOLTS = 0.5' > result.mt0
         with self.assertRaises(FileExistsError):
             solver.run(self.deck, self.root/'a', measurements=1)
 
+    def test_compact_after_validation_only_for_current_shards(self):
+        solver = XyceBatch(self.binary)
+        def solve(i, start, stop, event):
+            return solver.run(self.deck, self.root/str(i), measurements=1, cancellation=event)
+
+        old = solve(2, 0, 1, None).output
+        with xyce_artifacts('compact') as runs:
+            results = run_shards(2, 2, solve, Event())
+            self.assertEqual(set(runs.outputs), {r.output for r in results})
+            for result in results:
+                self.assertTrue((result.output/'result.mt0').is_file())
+                (result.output/'result.prn').write_text('requested transient waveform')
+                (result.output/'extra').write_text('caller data')
+                result.measurements[0].clear()
+        for result in results:
+            self.assertEqual({p.name for p in result.output.iterdir()}, {'batch.json', 'result.prn', 'extra'})
+            record = json.loads((result.output/'batch.json').read_text())
+            self.assertEqual(record['raw_measurements'], [{'VOLTS': .5}])
+            self.assertEqual(record['removed'], ['xyce.log', 'result.mt0'])
+            self.assertEqual(record['status'], 'completed')
+        self.assertTrue(self.deck.is_file())
+        for out in (old, solve(3, 0, 1, None).output):
+            self.assertTrue((out/'result.mt0').is_file())
+            self.assertTrue((out/'xyce.log').is_file())
+        with self.assertRaises(ValueError), xyce_artifacts('unknown'):
+            self.fail()
+
+    def test_late_failure_or_replacement_keeps_whole_request(self):
+        solver = XyceBatch(self.binary)
+        for case in ('validation', 'replacement'):
+            with self.assertRaises(ValueError), xyce_artifacts('compact'):
+                a, b = [solver.run(self.deck, self.root/(case+k), measurements=1).output for k in 'ab']
+                if case == 'validation':
+                    raise ValueError('invalid derived metric')
+                (b/'result.mt0').write_text('changed')
+            for out in a, b:
+                self.assertTrue((out/'xyce.log').is_file())
+                self.assertTrue((out/'result.mt0').is_file())
+                self.assertNotIn('removed', json.loads((out/'batch.json').read_text()))
+
     def test_solver_errors_and_timeout(self):
         solver = XyceBatch(self.binary, timeout=.3)
         for case, error in (('stop', subprocess.TimeoutExpired), ('empty', ValueError),
-                            ('fail', RuntimeError), ('bad', RuntimeError)):
+                            ('invalid', ValueError), ('fail', RuntimeError), ('bad', RuntimeError)):
             self.deck.write_text(case)
             out = self.root/case
-            with self.assertRaises(error):
-                solver.run(self.deck, out, measurements=1)
+            with patch('spectre_interactive.resources.tempfile.gettempdir', return_value=str(self.root)), \
+                    patch('spectre_interactive.resources.MAX_SPECTRE_PROCESSES', 1), xyce_artifacts('compact'):
+                with self.assertRaises(error):
+                    run_shards(1, 1, lambda *args: solver.run(self.deck, out, measurements=1), Event())
+                # A caught error still keeps the other job's files. Its launch also proves slot release.
+                self.deck.write_text('test')
+                peer, = run_shards(1, 1, lambda *args: solver.run(self.deck, out/'peer', measurements=1), Event())
+            self.assertTrue((peer.output/'result.mt0').exists())
             record = json.loads((out/'batch.json').read_text())
             self.assertEqual(record['status'], 'failed')
+            self.assertIn(error.__name__, record['error'])
             self.assertTrue((out/'xyce.log').exists())
+            if case == 'invalid':
+                self.assertTrue((out/'result.mt0').is_file())
             if case == 'stop':
                 self.assertLess(record['returncode'], 0)
         self.deck.write_text('test')
@@ -130,8 +180,12 @@ echo 'VOLTS = 0.5' > result.mt0
                 time.sleep(.01)
             self.fail('fixture never started')
 
-        with self.assertRaisesRegex(ValueError, 'failed peer'):
-            run_shards(2, 2, solve, Event())
+        with patch('spectre_interactive.resources.tempfile.gettempdir', return_value=str(self.root)), \
+                patch('spectre_interactive.resources.MAX_SPECTRE_PROCESSES', 2):
+            with self.assertRaisesRegex(ValueError, 'failed peer'), xyce_artifacts('compact'):
+                run_shards(2, 2, solve, Event())
+            self.assertEqual(run_shards(2, 2, lambda i, *args: i, Event()), [0, 1])
+        self.assertTrue((out/'xyce.log').is_file())
         record = json.loads((out/'batch.json').read_text())
         self.assertEqual(record['status'], 'cancelled')
         self.assertLess(record['returncode'], 0)
@@ -153,7 +207,10 @@ V1 vin 0 DC 0
 .print dc V(vout)
 .end
 """)
-        result = solver.run(self.deck, self.root/'dc', sweeps=1)
+        with xyce_artifacts('compact'):
+            result = solver.run(self.deck, self.root/'dc', sweeps=1)
+            self.assertTrue((result.output/'result.prn').is_file())
+        self.assertFalse((result.output/'result.prn').exists())
         self.assertEqual(result.sweeps[0].rows, ((-.5,), (-.25,), (0.,), (.25,), (.5,)))
         self.deck.write_text("""RC step
 V1 vin 0 PULSE(0 1 1n 1n 1n 20u 40u)

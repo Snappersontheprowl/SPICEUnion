@@ -14,6 +14,9 @@ import time
 
 from ..results.xyce import Sweep, read_measurements, read_sweeps
 from .batch import check_cancelled, run_child
+from .xyce_artifacts import record_run, xyce_artifacts
+
+__all__ = ['XyceBatch', 'XyceResult', 'xyce_artifacts']
 
 
 @dataclass(frozen=True)
@@ -67,6 +70,7 @@ class XyceBatch:
         output.mkdir(parents=True, exist_ok=False)
         started = time.monotonic()
         read_started = None
+        values = ()
         try:
             self._solve(output, command, info, cancellation)
             read_started = time.monotonic()
@@ -92,6 +96,7 @@ class XyceBatch:
             info['read_seconds'] = finished - read_started if read_started is not None else 0.
             info['elapsed_seconds'] = finished - started
             (output/'batch.json').write_text(json.dumps(info, indent=2)+'\n')
+            record_run(output, info, values)
 
     def _solve(self, output, command, info, cancellation):
         env = dict(os.environ, OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1')

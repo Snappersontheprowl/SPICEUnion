@@ -34,6 +34,23 @@ print(result.measurements[0]["HALF"])
 
 完整自包含网表和异常测试见 [test_xyce_batch.py](../../test/test_xyce_batch.py)。
 
+### 选择存档方式
+
+默认完整保存。只需要标量和运行记录时，将求解、提取、校验与指标写出都放在同一个作用域内。
+
+```python
+from spectre_interactive.runtime.xyce import xyce_artifacts
+
+with xyce_artifacts("compact"):
+    run = solver.run("examples/step.cir", "local/runtime/short", measurements=1, required=("HALF",))
+    if run.measurements[0]["HALF"] <= 0:
+        raise ValueError("Expected a positive crossing time")
+```
+
+成功退出后，每次运行的 `batch.json` 增加原始标量 `raw_measurements`、模式 `retention` 和移除清单 `removed`。只清理本次生成的 `xyce.log`、已读的 `.mtN` 和已解析的 DC 扫描表 `.prn`。需要保留扫描曲线时选完整模式。瞬态波形由网表的 `.PRINT` 控制，显式输出的瞬态波形、输入网表和其他文件保留。
+
+`run_shards` 将作用域传入每个工作线程。任一求解或解析失败、超时、取消，或作用域因校验异常退出时，保留整批现场。配方自己管理派生网表和工艺回显等专有文件。
+
 ### 批量请求与资源
 
 `CircuitService.evaluate_many(states, sensitivity=False, sample_ids=ids)` 在启动求解前校验整批输入。可选的 ID 为整数或非空字符串，必须唯一且数量与状态一致。按输入顺序读取返回列表，`result.metadata["sample_id"]` 保留原 ID。相同物理状态可对应不同 ID。

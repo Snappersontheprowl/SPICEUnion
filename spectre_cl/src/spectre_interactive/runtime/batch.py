@@ -2,6 +2,7 @@
 
 from concurrent.futures import CancelledError, ThreadPoolExecutor, as_completed
 from contextlib import ExitStack
+from contextvars import copy_context
 import os
 import signal
 import subprocess
@@ -65,7 +66,7 @@ def run_shards(count, max_workers, solve, cancellation):
         stack.callback(pool.shutdown, wait=True, cancel_futures=True)
         try:
             futures = {
-                pool.submit(solve, i, i*count//workers, (i+1)*count//workers, cancellation): i
+                pool.submit(copy_context().run, solve, i, i*count//workers, (i+1)*count//workers, cancellation): i
                 for i in range(workers)
             }
             for future in as_completed(futures):

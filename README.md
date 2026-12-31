@@ -33,6 +33,7 @@ Project responsibilities and non-goals are defined in the
 - see [`spectre_cl/README.md`](spectre_cl/README.md) for its installation steps,
   entry points, dependencies, and downstream contract; it is not part of the
   current `spiceunion` wheel/sdist.
+- [Python Xyce batches](spectre_cl/src/spectre_interactive/README.md#xyce-单批次执行) keep full output by default and can discard intermediate files after validation.
 
 **I want to contribute or develop SPICEUnion**:
 
