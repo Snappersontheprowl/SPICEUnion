@@ -61,7 +61,8 @@ python3 -m unittest discover -s scripts/tests -v
 
 - 公开 `ci-eda-free` 仅验证通用 Python 组件、材料边界与公开 C++/binding 测试，
   不初始化私有子模块，不读取私有凭据或材料，不上传私有结果。
-- 电路 profile 回归在私有材料仓库运行，固定公开核心提交后验证。
+- 私有 `ci-profiles` 按材料分支固定公开核心的完整提交 SHA。开发分支依赖新接口时，先推送公开核心并核对 `ci-eda-free`，再更新私有仓库对应分支的 Actions 变量。变量名和分支选择规则见材料仓库 `README.md` 的「私有 CI」。
+- 每次推送按分支和提交 SHA 检查对应工作流。材料仓的 Python 3.10 和 3.12 均应检出预期核心并实际通过测试，随后再同步公开仓库的 `external` 指针。只更新变量时需在对应分支手动触发验证。
 - 真实仿真预设依赖维护者提供的材料、工具和许可证，不要求公开材料。
   公共仓库的 Actions 日志和 artifacts 不能承载私有网表、输出或指标；
   `ci-external` 和 `ci-pypi` 的私有材料真实仿真 job 已停用，待迁至私有执行环境。
