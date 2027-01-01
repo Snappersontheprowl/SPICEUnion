@@ -34,7 +34,7 @@ with open_circuit(configuration, output, sensitivity=True, method=method,
 - 配方声明可选的 `native_chain`、`finite_difference` 及求导列。检查结果的 `status` 和质量标记。
 - `core/` 定义物理类型，`evaluation/` 校验请求并约定配方协议，`circuit_evaluator.py` 管理一次请求的生命周期。
 - `runtime/` 管理进程通信和命令构造，`results/` 解析原始记录，`sensitivity/` 计算导数。
-- 批量请求使用 `circuit.evaluate_many(states, sensitivity=False)`，整批静态预检通过后按序执行，运行异常时停止。
+- 批量请求使用 `circuit.evaluate_many(states, sensitivity=False)`，预检通过后按原序回传。支持分组的配方按设计和工况复用模板。用 `sample_ids` 标记样本，传入 `only_ids` 可[只复跑选定行](src/spectre_interactive/README.md#批量请求与资源)。
 - 独立网表实验直接使用 `InteractiveSession`，由实验脚本负责解析和快照。
 
 下游责任边界见主文档中的

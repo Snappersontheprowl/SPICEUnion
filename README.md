@@ -34,6 +34,7 @@ Project responsibilities and non-goals are defined in the
   entry points, dependencies, and downstream contract; it is not part of the
   current `spiceunion` wheel/sdist.
 - [Python Xyce batches](spectre_cl/src/spectre_interactive/README.md#xyce-单批次执行) keep full output by default and can discard intermediate files after validation.
+- [Grouped Python batches](spectre_cl/src/spectre_interactive/README.md#批量请求与资源) share a worker limit across designs and support explicit sample selection for reruns.
 
 **I want to contribute or develop SPICEUnion**:
 

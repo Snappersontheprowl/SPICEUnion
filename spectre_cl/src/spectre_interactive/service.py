@@ -8,7 +8,7 @@ import re
 from .resources import validate_workers
 from .core.definition import CircuitDefinition
 from .core.result import JacobianResult
-from .evaluation.validation import complete_states, validate_service_request
+from .evaluation.validation import complete_states, select_samples, validate_service_request
 
 
 class CircuitService:
@@ -29,13 +29,15 @@ class CircuitService:
         )[0]
 
     def evaluate_many(self, states, *, sensitivity, metrics=None, parameters=(), method=None,
-                      operating_point_devices=(), sample_ids=None):
-        """Preflight the complete batch, then solve and read each state in order."""
+                      operating_point_devices=(), sample_ids=None, only_ids=None):
+        """Preflight every selected state, preserving the original sample IDs and order."""
         method = validate_service_request(
             sensitivity=sensitivity, parameters=parameters,
             method=method, operating_point_devices=operating_point_devices,
             enabled=self.sensitivity, default_method=self.method,
         )
+        if only_ids is not None:
+            states, sample_ids = select_samples(states, sample_ids, only_ids)
         return self.evaluator.evaluate_many(
             complete_states(self.definition, states), metrics=metrics, parameters=parameters,
             method=method, operating_point_devices=tuple(operating_point_devices), sample_ids=sample_ids,

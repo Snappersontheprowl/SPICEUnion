@@ -18,6 +18,7 @@
 - 从 [`spectre_cl/README.md`](spectre_cl/README.md) 查看独立包 `spiceunion-spectre` 的安装方式、依赖与下游契约；
   该组件不包含在当前 `spiceunion` wheel/sdist 中。
 - [Python Xyce 批处理](spectre_cl/src/spectre_interactive/README.md#xyce-单批次执行)默认保留完整输出，可选在整批校验通过后精简存档。
+- [Python 分组调度](spectre_cl/src/spectre_interactive/README.md#批量请求与资源)让不同设计共用并发上限，支持按样本 ID 复跑。
 
 **想参与开发 / 贡献**：
 

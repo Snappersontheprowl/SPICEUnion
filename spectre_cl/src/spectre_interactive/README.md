@@ -55,7 +55,11 @@ with xyce_artifacts("compact"):
 
 `CircuitService.evaluate_many(states, sensitivity=False, sample_ids=ids)` 在启动求解前校验整批输入。可选的 ID 为整数或非空字符串，必须唯一且数量与状态一致。按输入顺序读取返回列表，`result.metadata["sample_id"]` 保留原 ID。相同物理状态可对应不同 ID。
 
-支持批量求解的配方通过 [run_shards](runtime/batch.py) 将同一设计点的状态表连续切成最多 `min(max_workers, 行数)` 片。每个分片一次使用一个进程名额，编译和仿真串行。受管分片与常驻 Spectre 共用每用户 40 个名额，整批无法取得所需名额时立即抛出 `ResourceLimitError`。任一分片失败或调用中断时通知其余分片终止，回收进程组后释放名额。直接调用单个 `XyceBatch.run` 只负责一次执行，资源预留在批量调度层完成。
+指定 `only_ids=[...]` 时，先核对整批 ID，再按原顺序选出需要重算的状态。省略 `sample_ids` 时使用原输入的零起始下标。空列表不启动求解，重复或未知 ID 在调度前报错。复跑需再次提交原输入，求解失败后不会自动重试。
+
+支持多设计点的配方通过[批量调度](runtime/batch.py)组合两步。先调用 `grouped_shards(keys, max_workers, max_rows=...)`，每行给一个可哈希的模板键，包含设计和影响网表的工况。等键行按原序组成表，分片的 `positions` 可以不连续。再用 `run_jobs(jobs, max_workers, solve, cancellation)` 让全部操作共用一组工作线程。分片数量可以超过线程数，结果按任务顺序收集，配方按原行号还原。支持哪些工况、如何复用模板由配方决定。
+
+每个分片一次使用一个进程名额，编译和仿真串行。受管分片与常驻 Spectre 共用每用户 40 个名额，整批无法取得所需名额时立即抛出 `ResourceLimitError`。任一分片失败或调用中断时通知其余分片终止，回收进程组后释放名额。直接调用单个 `XyceBatch.run` 只负责一次执行，资源预留在批量调度层完成。
 
 ## 无仿真电路定义
 

@@ -21,6 +21,23 @@ def batch_ids(sample_ids, count):
     return ids
 
 
+def select_samples(samples, sample_ids, only_ids):
+    """Select explicitly requested IDs without renumbering rows or changing input order."""
+    if isinstance(samples, (str, bytes, Mapping)):
+        raise ValueError('Expected a sequence of samples')
+    rows = list(samples)
+    ids = batch_ids(sample_ids, len(rows))
+    if only_ids is None:
+        return rows, ids
+    if not isinstance(only_ids, (list, tuple)):
+        raise ValueError('Expected a sequence of sample IDs to select')
+    selected = set(batch_ids(only_ids, len(only_ids)))
+    if not selected.issubset(ids):
+        raise ValueError('Unknown sample ID in only_ids')
+    indices = [i for i, key in enumerate(ids) if key in selected]
+    return [rows[i] for i in indices], tuple(ids[i] for i in indices)
+
+
 def validate_service_request(*, sensitivity, parameters, method,
                              operating_point_devices, enabled, default_method):
     """Enforce the public service contract before dispatch to a provider."""
